@@ -1,5 +1,3 @@
-
-
 import {
   BranchSynchronizerImp,
   generateUUID,
@@ -10,6 +8,7 @@ import {
   TestState,
 } from '@syncify/core';
 import { useBranchSynchronizedWorkspace } from '@syncify/react';
+
 import { SynchronizedWorkspaceView } from './components/synchronized-workspace-view';
 import { RestStorageService } from './utils/rest-storage-service';
 
@@ -18,19 +17,19 @@ const storageService = new RestStorageService(id);
 const remoteFetcher = new StorageServiceBasedRemoteFetcher(
   storageService,
   restoreTestCommand,
-  restoreTestState
+  restoreTestState,
 );
 const branchSynchronizer = new BranchSynchronizerImp(
   remoteFetcher,
   restoreTestCommand,
-  restoreTestState
+  restoreTestState,
 );
 
 export function App() {
   const synchronizedWorkspace = useBranchSynchronizedWorkspace(
     branchSynchronizer,
     InMemoryWorkspace.makeNew(new TestState(0)),
-    1
+    1,
   );
 
   switch (synchronizedWorkspace.status) {

@@ -11,9 +11,9 @@ import {
 } from './branch-synchronizer';
 import { type Differences, getDifferences } from './differences';
 
-export class BranchSynchronizerImp<TState extends Memento>
-  implements BranchSynchronizer<TState>
-{
+export class BranchSynchronizerImp<
+  TState extends Memento,
+> implements BranchSynchronizer<TState> {
   private readonly _fetcher: RemoteFetcher;
 
   private readonly _commandRestorer: CommandRestorer<TState>;
@@ -23,7 +23,7 @@ export class BranchSynchronizerImp<TState extends Memento>
   public constructor(
     fetcher: RemoteFetcher,
     commandRestorer: CommandRestorer<TState>,
-    stateRestorer: StateRestorer<TState>
+    stateRestorer: StateRestorer<TState>,
   ) {
     this._fetcher = fetcher;
     this._commandRestorer = commandRestorer;
@@ -32,7 +32,7 @@ export class BranchSynchronizerImp<TState extends Memento>
 
   public async synchronize(
     workspace: Workspace<TState>,
-    branchName: string = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH,
   ): Promise<SynchronizationState<TState>> {
     const refsUpdated = await this.fetch(workspace, branchName);
     const ready = await this.ensureBranchesCreated(refsUpdated, branchName);
@@ -50,13 +50,13 @@ export class BranchSynchronizerImp<TState extends Memento>
       const remoteAfter = await this._fetcher.fetch(branchName, latestHash);
 
       const newBranches = workspace.branches.upsertBranch(
-        makeRemoteBranch(branchName, remoteBranch.head)
+        makeRemoteBranch(branchName, remoteBranch.head),
       );
 
       const toAdd = remoteAfter
         .filter((c) => !workspace.hasCommit(c.hash))
         .map((c) =>
-          restoreCommit(c, this._commandRestorer, this._stateRestorer)
+          restoreCommit(c, this._commandRestorer, this._stateRestorer),
         );
 
       return workspace.addCommits(toAdd).setBranches(newBranches);
@@ -65,7 +65,7 @@ export class BranchSynchronizerImp<TState extends Memento>
 
   private async ensureBranchesCreated<TState>(
     workspace: Workspace<TState>,
-    branchName: string
+    branchName: string,
   ): Promise<Workspace<TState>> {
     if (!workspace.branches.containsLocalBranch(branchName)) {
       await push(workspace, this._fetcher, branchName);
@@ -82,8 +82,8 @@ export class BranchSynchronizerImp<TState extends Memento>
 
       return workspace.setBranches(
         workspace.branches.upsertBranch(
-          makeRemoteBranch(branchName, local.head)
-        )
+          makeRemoteBranch(branchName, local.head),
+        ),
       );
     } else {
       return workspace;
@@ -92,7 +92,7 @@ export class BranchSynchronizerImp<TState extends Memento>
 
   async synchronizeBranch<TState>(
     workspace: Workspace<TState>,
-    branchName: string
+    branchName: string,
   ): Promise<SynchronizationState<TState>> {
     const differences = getDifferences(workspace, branchName);
 
@@ -120,7 +120,7 @@ export class BranchSynchronizerImp<TState extends Memento>
 
 function getHashToFetchFrom(
   workspace: Workspace<unknown>,
-  branchName: string
+  branchName: string,
 ): string {
   if (workspace.branches.containsRemoteBranch(branchName)) {
     return workspace.branches.getRemoteBranch(branchName).head;
@@ -159,7 +159,7 @@ function isInConflict(differences: Differences): boolean {
 
 function fastForward<TState>(
   workspace: Workspace<TState>,
-  branchName: string
+  branchName: string,
 ): Workspace<TState> {
   const differences = getDifferences(workspace, branchName);
 
@@ -169,7 +169,7 @@ function fastForward<TState>(
 
   const remoteBranch = workspace.branches.getRemoteBranch(branchName);
   const newBranches = workspace.branches.updateBranch(
-    makeLocalBranch(branchName, remoteBranch.head)
+    makeLocalBranch(branchName, remoteBranch.head),
   );
 
   return workspace.setBranches(newBranches);
@@ -178,7 +178,7 @@ function fastForward<TState>(
 async function push<TState>(
   workspace: Workspace<TState>,
   fetcher: RemoteFetcher,
-  branchName: string
+  branchName: string,
 ) {
   const differences = getDifferences(workspace, branchName);
 

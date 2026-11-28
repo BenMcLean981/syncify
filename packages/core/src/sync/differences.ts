@@ -15,7 +15,7 @@ export type Differences = {
 
 export function getDifferences<TState>(
   workspace: Workspace<TState>,
-  branchName: string
+  branchName: string,
 ): Differences {
   if (
     !workspace.branches.containsLocalBranch(branchName) &&
@@ -31,7 +31,7 @@ export function getDifferences<TState>(
       localDifference: new Set(),
       remoteDifference: getAllPreviousCommitsHashes(
         workspace,
-        remoteBranch.head
+        remoteBranch.head,
       ),
     };
   } else if (!workspace.branches.containsRemoteBranch(branchName)) {
@@ -48,11 +48,11 @@ export function getDifferences<TState>(
 
   const allLocalCommits = getAllPreviousCommitsHashes(
     workspace,
-    localBranch.head
+    localBranch.head,
   );
   const allRemoteCommits = getAllPreviousCommitsHashes(
     workspace,
-    remoteBranch.head
+    remoteBranch.head,
   );
 
   const localDifference = difference(allLocalCommits, allRemoteCommits);

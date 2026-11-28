@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { MultiplyCommand } from "../multiply-command";
-import { TestState } from "../test-state";
+import { describe, expect, it } from 'vitest';
 
-describe("MultiplyCommand", () => {
-  describe("apply", () => {
-    it("Multiplies the test state by a value.", () => {
+import { MultiplyCommand } from '../multiply-command';
+import { TestState } from '../test-state';
+
+describe('MultiplyCommand', () => {
+  describe('apply', () => {
+    it('Multiplies the test state by a value.', () => {
       const state = new TestState(6);
 
       const command = new MultiplyCommand(2);
@@ -16,8 +17,8 @@ describe("MultiplyCommand", () => {
     });
   });
 
-  describe("Memento", () => {
-    it("Gets and restores from a snapshot.", () => {
+  describe('Memento', () => {
+    it('Gets and restores from a snapshot.', () => {
       const state = new TestState(6);
 
       const command = new MultiplyCommand(2);

@@ -10,13 +10,13 @@ export interface RemoteFetcher {
    */
   fetch(
     branchName: string,
-    hash: string
+    hash: string,
   ): Promise<ReadonlyArray<CommitSnapshot>>;
 
   push(
     commits: ReadonlyArray<CommitSnapshot>,
     branchName: string,
-    newHead: string
+    newHead: string,
   ): Promise<void>;
 
   getBranch(branchName: string): Promise<Branch | undefined>;

@@ -27,7 +27,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   public apply(
     command: Command<TState>,
-    branchName: string = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH,
   ): WorkspaceManipulator<TState> {
     const head = getHeadHash(this._workspace, branchName);
 
@@ -40,7 +40,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   public mergeTarget(
     target: string,
-    branchName: string = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH,
   ): WorkspaceManipulator<TState> {
     const head = getHeadHash(this._workspace, branchName);
 
@@ -54,7 +54,7 @@ export class WorkspaceManipulator<TState extends Memento> {
    */
   public mergeSource(
     target: string,
-    branchName: string = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH,
   ): WorkspaceManipulator<TState> {
     const head = getHeadHash(this._workspace, branchName);
 
@@ -65,7 +65,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   public commit(
     commit: Commit<TState>,
-    branchName: string = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH,
   ): WorkspaceManipulator<TState> {
     const newBranch = makeLocalBranch(branchName, commit.hash);
     const newBranches = this._workspace.branches.updateBranch(newBranch);
@@ -110,11 +110,11 @@ export class WorkspaceManipulator<TState extends Memento> {
   }
 
   private tryFindingCommitToUndo(
-    branchName: string
+    branchName: string,
   ): Commit<TState> | undefined {
     const chain = getAllPrimaryPreviousCommits(
       this._workspace,
-      getHeadHash(this._workspace, branchName)
+      getHeadHash(this._workspace, branchName),
     );
 
     return [...chain].find((c) => this.isUndoable(c, chain));
@@ -122,7 +122,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   private isUndoable(
     c: Commit<TState>,
-    chain: Iterable<Commit<TState>>
+    chain: Iterable<Commit<TState>>,
   ): boolean {
     if (c instanceof InitialCommit) {
       return false;
@@ -142,16 +142,16 @@ export class WorkspaceManipulator<TState extends Memento> {
   }
 
   private tryFindingCommitToRedo(
-    branchName: string
+    branchName: string,
   ): Commit<TState> | undefined {
     const chain = getAllPrimaryPreviousCommits(
       this._workspace,
       getHeadHash(this._workspace, branchName),
-      (c) => !(c instanceof RevertCommit)
+      (c) => !(c instanceof RevertCommit),
     );
 
     return [...chain].find(
-      (c) => c instanceof RevertCommit && this.isUndo(c, chain)
+      (c) => c instanceof RevertCommit && this.isUndo(c, chain),
     );
   }
 
@@ -173,7 +173,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   private isUndone(
     target: Commit<TState>,
-    commits: Iterable<Commit<TState>>
+    commits: Iterable<Commit<TState>>,
   ): boolean {
     const times = this.getTimesUndone(target, commits);
 
@@ -183,7 +183,7 @@ export class WorkspaceManipulator<TState extends Memento> {
   private getTimesUndone(
     target: Commit<TState>,
     commits: Iterable<Commit<TState>>,
-    times = 0
+    times = 0,
   ): number {
     const revert = this.findRevert(target, commits);
 
@@ -196,7 +196,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   private findRevert(
     target: Commit<TState>,
-    commits: Iterable<Commit<TState>>
+    commits: Iterable<Commit<TState>>,
   ): Commit<TState> | undefined {
     return [...commits].find((c) => this.undoes(c, target));
   }
@@ -216,7 +216,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 function getAllPrimaryPreviousCommits<TState>(
   workspace: Workspace<TState>,
   hash: string,
-  stop?: (c: Commit<TState>) => boolean
+  stop?: (c: Commit<TState>) => boolean,
 ): Iterable<Commit<TState>> {
   const hashes = getAllPrimaryPreviousCommitHashes(workspace, hash, stop);
 
@@ -226,7 +226,7 @@ function getAllPrimaryPreviousCommits<TState>(
 function getAllPrimaryPreviousCommitHashes<TState>(
   workspace: Workspace<TState>,
   hash: string,
-  stop?: (c: Commit<TState>) => boolean
+  stop?: (c: Commit<TState>) => boolean,
 ): ReadonlyArray<string> {
   let commit = workspace.getCommit(hash);
 

@@ -16,9 +16,9 @@ import {
 } from '../storage-service';
 import { type RemoteFetcher } from './remote-fetcher';
 
-export class StorageServiceBasedRemoteFetcher<TState extends Memento>
-  implements RemoteFetcher
-{
+export class StorageServiceBasedRemoteFetcher<
+  TState extends Memento,
+> implements RemoteFetcher {
   private _storageService: StorageService;
 
   private readonly _commandRestorer: CommandRestorer<TState>;
@@ -28,7 +28,7 @@ export class StorageServiceBasedRemoteFetcher<TState extends Memento>
   public constructor(
     storageService: StorageService,
     commandRestorer: CommandRestorer<TState>,
-    stateRestorer: StateRestorer<TState>
+    stateRestorer: StateRestorer<TState>,
   ) {
     this._storageService = storageService;
     this._commandRestorer = commandRestorer;
@@ -37,47 +37,47 @@ export class StorageServiceBasedRemoteFetcher<TState extends Memento>
 
   public async fetch(
     branchName: string,
-    from: string
+    from: string,
   ): Promise<ReadonlyArray<CommitSnapshot>> {
     if (!(await this.containsCommit(from))) {
       return [];
     }
 
     const local = await this._storageService.localBranches.get(
-      getLocalBranchId(branchName)
+      getLocalBranchId(branchName),
     );
 
     const hashes = await this.fetchAllPreviousCommitsHashes(
       local.head,
-      (c) => c.hash === from
+      (c) => c.hash === from,
     );
 
     return await Promise.all(
       [...hashes]
         .map(getCommitIdFromHash)
-        .map((id) => this._storageService.commits.get(id))
+        .map((id) => this._storageService.commits.get(id)),
     );
   }
 
   public async push(
     commitSnapshots: ReadonlyArray<CommitSnapshot>,
     branchName: string,
-    newHead: string
+    newHead: string,
   ): Promise<void> {
     const commits = commitSnapshots.map((c) =>
-      restoreCommit(c, this._commandRestorer, this._stateRestorer)
+      restoreCommit(c, this._commandRestorer, this._stateRestorer),
     );
 
     await this.validatePush(commits, branchName, newHead);
 
     for (const c of commits) {
       await this._storageService.commits.add(
-        makeStoredCommitSnapshot(c.getSnapshot())
+        makeStoredCommitSnapshot(c.getSnapshot()),
       );
     }
 
     await this._storageService.localBranches.update(
-      makeStoredLocalBranch(makeLocalBranch(branchName, newHead))
+      makeStoredLocalBranch(makeLocalBranch(branchName, newHead)),
     );
   }
 
@@ -91,24 +91,24 @@ export class StorageServiceBasedRemoteFetcher<TState extends Memento>
 
   private async containsBranch(branchName: string) {
     return await this._storageService.localBranches.contains(
-      getLocalBranchId(branchName)
+      getLocalBranchId(branchName),
     );
   }
 
   private async containsCommit(hash: string) {
     return await this._storageService.commits.contains(
-      getCommitIdFromHash(hash)
+      getCommitIdFromHash(hash),
     );
   }
 
   private async validatePush(
     commits: ReadonlyArray<Commit<TState>>,
     branchName: string,
-    newHead: string
+    newHead: string,
   ): Promise<void> {
     for (const c of commits) {
       await this._storageService.commits.add(
-        makeStoredCommitSnapshot(c.getSnapshot())
+        makeStoredCommitSnapshot(c.getSnapshot()),
       );
     }
 
@@ -128,7 +128,7 @@ export class StorageServiceBasedRemoteFetcher<TState extends Memento>
 
   private async fetchAllPreviousCommitsHashes(
     hash: string,
-    stop?: (c: Commit<TState>) => boolean
+    stop?: (c: Commit<TState>) => boolean,
   ): Promise<Set<string>> {
     const firstCommit = await this.retrieveCommitByHash(hash);
 
@@ -162,7 +162,7 @@ export class StorageServiceBasedRemoteFetcher<TState extends Memento>
 
   private async retrieveCommitByHash(hash: string): Promise<Commit<TState>> {
     const snapshot = await this._storageService.commits.get(
-      getCommitIdFromHash(hash)
+      getCommitIdFromHash(hash),
     );
 
     return restoreCommit(snapshot, this._commandRestorer, this._stateRestorer);

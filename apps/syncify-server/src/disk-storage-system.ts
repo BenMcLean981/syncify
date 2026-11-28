@@ -1,11 +1,11 @@
+import path from 'node:path';
+
 import {
   Repository,
   StorageService,
   StoredCommitSnapshot,
   StoredLocalBranch,
 } from '@syncify/core';
-import path from 'node:path';
-
 import { DiskSnapshotRepository } from '@syncify/node';
 import envPaths from 'env-paths';
 
@@ -23,7 +23,7 @@ export class DiskStorageSystem implements StorageService {
       paths.data,
       'workspaces',
       this._workspaceId,
-      'commits'
+      'commits',
     );
 
     return new DiskSnapshotRepository(commitsDir);
@@ -34,7 +34,7 @@ export class DiskStorageSystem implements StorageService {
       paths.data,
       'workspaces',
       this._workspaceId,
-      'branches'
+      'branches',
     );
 
     return new DiskSnapshotRepository(branchesDir);

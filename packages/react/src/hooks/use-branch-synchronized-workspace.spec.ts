@@ -1,9 +1,3 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook, RenderHookResult } from "@testing-library/react";
-import {
-  useBranchSynchronizedWorkspace,
-  WorkspaceState,
-} from "./use-branch-synchronized-workspace";
 import {
   BranchSynchronizer,
   CommandCommit,
@@ -18,11 +12,18 @@ import {
   Workspace,
   InMemoryWorkspace,
   WorkspaceManipulator,
-} from "@syncify/core";
+} from '@syncify/core';
+import { act, renderHook, RenderHookResult } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  useBranchSynchronizedWorkspace,
+  WorkspaceState,
+} from './use-branch-synchronized-workspace';
 
 const FREQUENCY = 20_000;
 
-describe("useBranchSynchronizedWorkspace", () => {
+describe('useBranchSynchronizedWorkspace', () => {
   let error: () => void;
 
   beforeEach(() => {
@@ -37,29 +38,29 @@ describe("useBranchSynchronizedWorkspace", () => {
     console.error = error;
   });
 
-  it("Starts off loading if no workspace is given.", () => {
+  it('Starts off loading if no workspace is given.', () => {
     const hook = renderHook(() =>
       useBranchSynchronizedWorkspace(new FailingSynchronizer()),
     );
 
-    expect(hook.result.current.status).toBe("Loading");
+    expect(hook.result.current.status).toBe('Loading');
   });
 
-  it("Starts off with initial workspace.", () => {
+  it('Starts off with initial workspace.', () => {
     const initial = InMemoryWorkspace.makeEmpty();
 
     const hook = renderHook(() =>
       useBranchSynchronizedWorkspace(new FailingSynchronizer(), initial),
     );
 
-    if (hook.result.current.status !== "Initial") {
-      expect.fail("Not in expected state.");
+    if (hook.result.current.status !== 'Initial') {
+      expect.fail('Not in expected state.');
     }
 
     expect(hook.result.current.workspace.equals(initial)).toBe(true);
   });
 
-  it("Goes into Never-Connected state if there is a failure.", async () => {
+  it('Goes into Never-Connected state if there is a failure.', async () => {
     const hook = renderHook(() =>
       useBranchSynchronizedWorkspace(
         new FailingSynchronizer(),
@@ -70,10 +71,10 @@ describe("useBranchSynchronizedWorkspace", () => {
 
     await wait(FREQUENCY);
 
-    expect(hook.result.current.status).toBe("Never-Connected");
+    expect(hook.result.current.status).toBe('Never-Connected');
   });
 
-  it("Goes into synchronized state.", async () => {
+  it('Goes into synchronized state.', async () => {
     const remote = InMemoryWorkspace.makeNew(new TestState(4));
 
     const delay = 100;
@@ -92,8 +93,8 @@ describe("useBranchSynchronizedWorkspace", () => {
 
     expect(hook.result.current.fetching).toBe(false);
 
-    if (hook.result.current.status !== "Synced") {
-      expect.fail("Not synced.");
+    if (hook.result.current.status !== 'Synced') {
+      expect.fail('Not synced.');
     }
 
     expect(hook.result.current.workspace.equals(remote)).toBe(true);
@@ -139,7 +140,7 @@ describe("useBranchSynchronizedWorkspace", () => {
     expect(synchronizer.numSyncs).toBe(2);
   });
 
-  it("Goes into disconnected synced state.", async () => {
+  it('Goes into disconnected synced state.', async () => {
     const local = InMemoryWorkspace.makeNew(new TestState(4));
 
     const hook = renderHook(() =>
@@ -154,14 +155,14 @@ describe("useBranchSynchronizedWorkspace", () => {
 
     expect(hook.result.current.fetching).toBe(false);
 
-    if (hook.result.current.status !== "Disconnected-Synced") {
-      expect.fail("Not disconnected.");
+    if (hook.result.current.status !== 'Disconnected-Synced') {
+      expect.fail('Not disconnected.');
     }
 
     expect(hook.result.current.workspace.equals(local)).toBe(true);
   });
 
-  describe("Conflicting", () => {
+  describe('Conflicting', () => {
     let synchronizer: TestWorkspaceSynchronizer;
     let hook: RenderHookResult<WorkspaceState<TestState>, unknown>;
 
@@ -191,26 +192,26 @@ describe("useBranchSynchronizedWorkspace", () => {
       await wait(FREQUENCY);
     });
 
-    it("Allows states to be gotten.", () => {
-      if (hook.result.current.status !== "Conflict") {
-        expect.fail("Not in conflict.");
+    it('Allows states to be gotten.', () => {
+      if (hook.result.current.status !== 'Conflict') {
+        expect.fail('Not in conflict.');
       }
 
       expect(hook.result.current.local.equals(new TestState(5))).toBe(true);
       expect(hook.result.current.remote.equals(new TestState(6))).toBe(true);
     });
 
-    it("Allows local to be taken.", async () => {
+    it('Allows local to be taken.', async () => {
       await act(async () => {
-        if (hook.result.current.status !== "Conflict") {
-          expect.fail("Not in conflict.");
+        if (hook.result.current.status !== 'Conflict') {
+          expect.fail('Not in conflict.');
         }
 
         hook.result.current.takeLocal();
       });
 
-      if (hook.result.current.status !== "Synced") {
-        expect.fail("Not synced.");
+      if (hook.result.current.status !== 'Synced') {
+        expect.fail('Not synced.');
       }
 
       const actual = getHeadState(hook.result.current.workspace);
@@ -219,17 +220,17 @@ describe("useBranchSynchronizedWorkspace", () => {
       expect(actual.equals(expectedState)).toBe(true);
     });
 
-    it("Allows remote to be taken.", async () => {
+    it('Allows remote to be taken.', async () => {
       await act(async () => {
-        if (hook.result.current.status !== "Conflict") {
-          expect.fail("Not in conflict.");
+        if (hook.result.current.status !== 'Conflict') {
+          expect.fail('Not in conflict.');
         }
 
         hook.result.current.takeRemote();
       });
 
-      if (hook.result.current.status !== "Synced") {
-        expect.fail("Not synced.");
+      if (hook.result.current.status !== 'Synced') {
+        expect.fail('Not synced.');
       }
 
       const actual = getHeadState(hook.result.current.workspace);
@@ -238,12 +239,12 @@ describe("useBranchSynchronizedWorkspace", () => {
       expect(actual.equals(expectedState)).toBe(true);
     });
 
-    it("Goes into disconnected-conflict state.", async () => {
+    it('Goes into disconnected-conflict state.', async () => {
       synchronizer.disable();
 
       await wait(FREQUENCY);
 
-      expect(hook.result.current.status !== "Disconnected-Conflict");
+      expect(hook.result.current.status !== 'Disconnected-Conflict');
     });
   });
 
@@ -254,7 +255,7 @@ describe("useBranchSynchronizedWorkspace", () => {
 
 class FailingSynchronizer implements BranchSynchronizer<TestState> {
   public async synchronize(): Promise<SynchronizationState<TestState>> {
-    throw new Error("Method not implemented.");
+    throw new Error('Method not implemented.');
   }
 }
 
@@ -284,7 +285,7 @@ class TestWorkspaceSynchronizer implements BranchSynchronizer<TestState> {
     delay?: number,
   ): TestWorkspaceSynchronizer {
     const state: SynchronizationState<TestState> = {
-      status: "Synced",
+      status: 'Synced',
       workspace,
     };
 
@@ -296,7 +297,7 @@ class TestWorkspaceSynchronizer implements BranchSynchronizer<TestState> {
     delay?: number,
   ): TestWorkspaceSynchronizer {
     const state: SynchronizationState<TestState> = {
-      status: "Conflict",
+      status: 'Conflict',
       workspace,
     };
 
@@ -309,7 +310,7 @@ class TestWorkspaceSynchronizer implements BranchSynchronizer<TestState> {
 
   public async synchronize(): Promise<SynchronizationState<TestState>> {
     if (this._disabled) {
-      throw new Error("Not connected.");
+      throw new Error('Not connected.');
     }
 
     this._numSyncs += 1;

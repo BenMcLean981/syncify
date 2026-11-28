@@ -1,3 +1,5 @@
+import { type Equalable } from '../equality';
+import { haveSameItems } from '../utils/iterable-checks';
 import {
   areBranchesEqual,
   type Branch,
@@ -7,8 +9,6 @@ import {
   type LocalBranch,
   type RemoteBranch,
 } from './branches';
-import { type Equalable } from '../equality';
-import { haveSameItems } from '../utils/iterable-checks';
 
 export class BranchesImp implements Branches, Equalable {
   private readonly _locals: Record<string, LocalBranch>;
@@ -17,7 +17,7 @@ export class BranchesImp implements Branches, Equalable {
 
   private constructor(
     locals: Record<string, LocalBranch>,
-    remotes: Record<string, RemoteBranch>
+    remotes: Record<string, RemoteBranch>,
   ) {
     this._locals = locals;
     this._remotes = remotes;
@@ -100,13 +100,13 @@ export class BranchesImp implements Branches, Equalable {
       const sameLocals = haveSameItems(
         Object.values(this._locals),
         Object.values(other._locals),
-        areBranchesEqual
+        areBranchesEqual,
       );
 
       const sameRemotes = haveSameItems(
         Object.values(this._remotes),
         Object.values(other._remotes),
-        areBranchesEqual
+        areBranchesEqual,
       );
 
       return sameLocals && sameRemotes;

@@ -1,7 +1,4 @@
-import {
-  defaultEqualityChecker,
-  type EqualityChecker,
-} from '../equality';
+import { defaultEqualityChecker, type EqualityChecker } from '../equality';
 
 export function isEmpty(iterable: Iterable<unknown>): boolean {
   return [...iterable].length === 0;
@@ -10,7 +7,7 @@ export function isEmpty(iterable: Iterable<unknown>): boolean {
 export function equalInOrder<T>(
   it1: Iterable<T>,
   it2: Iterable<T>,
-  areEqual: EqualityChecker<T> = defaultEqualityChecker
+  areEqual: EqualityChecker<T> = defaultEqualityChecker,
 ): boolean {
   const arr1 = [...it1];
   const arr2 = [...it2];
@@ -38,7 +35,7 @@ export function equalInOrder<T>(
 export function haveSameItems<T>(
   it1: Iterable<T>,
   it2: Iterable<T>,
-  check: EqualityChecker<T> = defaultEqualityChecker
+  check: EqualityChecker<T> = defaultEqualityChecker,
 ): boolean {
   if (bothZeroLength<T>(it1, it2)) {
     return true;
@@ -54,7 +51,7 @@ export function haveSameItems<T>(
 function haveSameItems_sameLength<T>(
   it1: Iterable<T>,
   it2: Iterable<T>,
-  check: EqualityChecker<T>
+  check: EqualityChecker<T>,
 ) {
   const arr1 = [...it1];
   let arr2 = [...it2];
