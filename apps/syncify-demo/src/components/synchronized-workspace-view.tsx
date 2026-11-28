@@ -7,7 +7,7 @@ import {
   SubtractCommand,
   TestState,
 } from '@syncify/core';
-import { SyncedWorkspaceState } from '@syncify/react/index';
+import { SyncedWorkspaceState } from '@syncify/react';
 import { useState } from 'react';
 import { FaTimes } from 'react-icons/fa';
 import { FaDivide, FaMinus, FaPlus } from 'react-icons/fa6';
