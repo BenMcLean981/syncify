@@ -4,13 +4,13 @@ import type { Json, JsonObject } from '../json';
  * Serializes JSON deterministically: object keys are sorted and there is no
  * whitespace, so equal values always produce equal strings (and hashes).
  */
-export function canonicalJson(value: Json): string {
+export function encodeCanonicalJson(value: Json): string {
   if (isJsonArray(value)) {
-    return `[${value.map(canonicalJson).join(',')}]`;
+    return `[${value.map(encodeCanonicalJson).join(',')}]`;
   }
 
   if (isJsonObject(value)) {
-    return canonicalObject(value);
+    return encodeCanonicalObject(value);
   }
 
   if (typeof value === 'number' && !Number.isFinite(value)) {
@@ -20,10 +20,10 @@ export function canonicalJson(value: Json): string {
   return JSON.stringify(value);
 }
 
-function canonicalObject(value: JsonObject): string {
+function encodeCanonicalObject(value: JsonObject): string {
   const entries = Object.keys(value)
     .sort()
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`);
+    .map((key) => `${JSON.stringify(key)}:${encodeCanonicalJson(value[key])}`);
 
   return `{${entries.join(',')}}`;
 }

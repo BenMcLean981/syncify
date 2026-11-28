@@ -35,5 +35,8 @@
     "vitest": "catalog:"
   },
   "type": "module",
-  "sideEffects": false
+  "sideEffects": false,
+  "dependencies": {
+    "@noble/hashes": "^2.4.0"
+  }
 }
