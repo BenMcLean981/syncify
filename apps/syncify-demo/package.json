@@ -1,35 +1,40 @@
 {
-  "name": "syncify-demo",
+  "name": "@syncify/syncify-demo",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
   "scripts": {
-    "dev": "next dev --turbopack",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "start": "pnpm run preview",
+    "check-types": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
-    "@syncify/core": "*",
-    "@syncify/node": "*",
-    "@syncify/react": "*",
-    "env-paths": "^3.0.0",
-    "next": "15.1.7",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
+    "@syncify/core": "workspace:*",
+    "@syncify/react": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "react-icons": "^5.5.0"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4.1.5",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "eslint": "^9",
-    "eslint-config-next": "15.1.7",
-    "postcss": "^8.5.3",
-    "sass": "^1.87.0",
+    "@syncify/oxfmt-config": "workspace:*",
+    "@syncify/oxlint-config": "workspace:*",
+    "@syncify/typescript-config": "workspace:*",
+    "@tailwindcss/vite": "^4.1.5",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
     "tailwindcss": "^4.1.5",
-    "typescript": "^5"
-  }
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  },
+  "type": "module"
 }

@@ -1,0 +1,11 @@
+{
+  "name": "@syncify/oxlint-config",
+  "version": "0.1.0",
+  "private": true,
+  "devDependencies": {
+    "oxlint": "catalog:"
+  },
+  "files": [
+    "*.oxlintrc.json"
+  ]
+}

@@ -1,26 +1,9 @@
 {
-  "extends": "@syncify/typescript-config/react-library.json",
+  "extends": "@syncify/typescript-config/tsconfig.react.json",
   "compilerOptions": {
-    "lib": [
-      "dom",
-      "ES2015"
-    ],
-    "sourceMap": true,
-    "types": [
-      "node"
-    ]
+    "outDir": "dist",
+    "declaration": true,
+    "isolatedDeclarations": true
   },
-  "include": [
-    "./src"
-  ],
-  "exclude": [
-    "dist",
-    "build",
-    "node_modules"
-  ],
-  "references": [
-    {
-      "path": "../core"
-    }
-  ]
+  "include": ["src"]
 }
