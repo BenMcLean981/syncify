@@ -78,6 +78,27 @@ describe('HttpRemote with createRemoteHandler', () => {
   });
 });
 
+describe('HttpRemote with the browser fetch', () => {
+  it('calls fetch as a plain function, as browsers require', async () => {
+    const browserLikeFetch = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) {
+        throw new TypeError(
+          "Failed to execute 'fetch' on 'Window': Illegal invocation",
+        );
+      }
+
+      return Promise.resolve(Response.json({ refs: {} }));
+    } as unknown as typeof fetch;
+
+    const remote = new HttpRemote(
+      'https://example.test/api/docs/doc-1',
+      browserLikeFetch,
+    );
+
+    expect(await remote.listRefs()).toEqual({});
+  });
+});
+
 /** State is a number; a command is a number to add. */
 const adder: Model<number, number> = { apply: (state, n) => state + n };
 

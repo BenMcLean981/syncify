@@ -15,7 +15,8 @@ export class HttpRemote implements Remote {
 
   public constructor(baseUrl: string, fetchFn: typeof fetch = fetch) {
     this._baseUrl = baseUrl.replace(/\/$/, '');
-    this._fetch = fetchFn;
+    // Called as a plain function: browsers reject fetch with any other `this`.
+    this._fetch = (input, init) => fetchFn(input, init);
   }
 
   public async listRefs(): Promise<Readonly<Record<RefName, Hash>>> {
