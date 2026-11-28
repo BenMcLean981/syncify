@@ -1,6 +1,7 @@
 import type { Hash } from '../commit/commit';
 import { SerialQueue } from '../concurrency/serial-queue';
 import type { MergeResult, MergeStrategy } from '../merge/merge-strategy';
+import { NetworkError, RemoteError } from '../remote/remote-errors';
 import {
   branchRef,
   MAIN,
@@ -155,7 +156,9 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
       this._history.forgetRedo(target);
       this.publishHistory();
-      this.publishSync({ lastError: `Could not undo: ${reason}` });
+      this.publishSync({
+        lastError: { kind: 'local', message: `Could not undo: ${reason}` },
+      });
     }
   }
 
@@ -205,10 +208,7 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
       return true;
     } catch (error) {
-      await this.refreshSnapshot({
-        connection: 'offline',
-        lastError: error instanceof Error ? error.message : String(error),
-      });
+      await this.refreshSnapshot(describeFailure(error));
 
       return false;
     } finally {
@@ -413,4 +413,19 @@ function makeInitialSnapshot<S, C>(state: S): DocumentSnapshot<S, C> {
       lastError: null,
     },
   };
+}
+
+/** Only an unreachable remote means offline; a failing one is still online. */
+function describeFailure(error: unknown): Partial<SyncStatus> {
+  const message = error instanceof Error ? error.message : String(error);
+
+  if (error instanceof NetworkError) {
+    return { connection: 'offline', lastError: { kind: 'network', message } };
+  }
+
+  if (error instanceof RemoteError) {
+    return { connection: 'online', lastError: { kind: 'server', message } };
+  }
+
+  return { lastError: { kind: 'local', message } };
 }
