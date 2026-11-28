@@ -1,10 +1,19 @@
 import {
+  type ChangeMeta,
   type Commit,
+  type Delta,
   createCommit,
   createRootCommit,
   type Hash,
 } from '../commit/commit';
+import { collectFirstParentCommands } from '../graph/collect-first-parent-commands';
 import { CommitGraph } from '../graph/commit-graph';
+import { compareHeads, type Relation } from '../graph/compare-heads';
+import type {
+  MergeInput,
+  MergeResult,
+  MergeStrategy,
+} from '../merge/merge-strategy';
 import type { Codec, Model } from '../model/model';
 import { StateResolver } from '../state/state-resolver';
 import type { ObjectStore, RefName, RefStore } from '../storage/stores';
@@ -25,6 +34,20 @@ export type RepoOptions<S, C> = {
 };
 
 export const MAIN = 'main';
+
+export type MergeOutcome<S, C> =
+  | { readonly type: 'up-to-date' }
+  | { readonly type: 'fast-forward'; readonly head: Hash }
+  | { readonly type: 'merged'; readonly head: Hash }
+  | { readonly type: 'deferred'; readonly pending: PendingMerge<S, C> };
+
+/** A divergence the strategy could not resolve; see Repo.completeMerge. */
+export type PendingMerge<S, C> = MergeInput<S, C> & {
+  readonly branch: string;
+  readonly ourHead: Hash;
+  readonly theirHead: Hash;
+  readonly reason?: string;
+};
 
 /**
  * A local replica of one document: its commit graph, branches and
@@ -69,15 +92,10 @@ export class Repo<S, C> {
   ): Promise<Hash> {
     const ref = branchRef(branch);
     const head = await this.readRequiredHead(ref);
-    const { codec, author, clock = Date.now } = this._options;
-
     const commit = createCommit({
       parents: [head],
-      delta: {
-        type: 'commands',
-        commands: commands.map((c) => codec.encodeCommand(c)),
-      },
-      meta: { author, time: clock() },
+      delta: this.encodeDelta({ commands }),
+      meta: this.makeMeta(),
     });
 
     await this.addCommits([commit]);
@@ -101,6 +119,150 @@ export class Repo<S, C> {
     if (!(await this._options.refs.compareAndSwap(ref, expected, next))) {
       throw new Error(`"${ref}" moved while it was being updated.`);
     }
+  }
+
+  public async createBranch(branch: string, from: RefName): Promise<void> {
+    const head = await this.readRequiredHead(from);
+
+    await this.moveRef(branchRef(branch), undefined, head);
+  }
+
+  public async compare(ours: RefName, theirs: RefName): Promise<Relation> {
+    return compareHeads(
+      this._graph,
+      await this.readRequiredHead(ours),
+      await this.readRequiredHead(theirs),
+    );
+  }
+
+  /** Integrates `theirs` into `branch`. */
+  public async merge(
+    branch: string,
+    theirs: RefName,
+    strategy: MergeStrategy<S, C>,
+  ): Promise<MergeOutcome<S, C>> {
+    const ref = branchRef(branch);
+    const ourHead = await this.readRequiredHead(ref);
+    const theirHead = await this.readRequiredHead(theirs);
+    const relation = compareHeads(this._graph, ourHead, theirHead);
+
+    switch (relation.kind) {
+      case 'equal':
+      case 'ahead':
+        return { type: 'up-to-date' };
+      case 'behind':
+        await this.moveRef(ref, ourHead, theirHead);
+        return { type: 'fast-forward', head: theirHead };
+      case 'diverged':
+        return this.mergeDiverged(
+          branch,
+          ourHead,
+          theirHead,
+          relation.base,
+          strategy,
+        );
+    }
+  }
+
+  /** Writes a person's resolution of a deferred merge. */
+  public async completeMerge(
+    pending: PendingMerge<S, C>,
+    result: MergeResult<S, C>,
+  ): Promise<Hash> {
+    const { branch, ourHead, theirHead } = pending;
+
+    return this.commitMerge(branch, ourHead, theirHead, result);
+  }
+
+  private async mergeDiverged(
+    branch: string,
+    ourHead: Hash,
+    theirHead: Hash,
+    base: Hash,
+    strategy: MergeStrategy<S, C>,
+  ): Promise<MergeOutcome<S, C>> {
+    const input = this.describeDivergence(ourHead, theirHead, base);
+    const decision = await strategy.resolve(input);
+
+    if (decision.type === 'deferred') {
+      const pending = {
+        ...input,
+        branch,
+        ourHead,
+        theirHead,
+        reason: decision.reason,
+      };
+
+      return { type: 'deferred', pending };
+    }
+
+    const head = await this.commitMerge(
+      branch,
+      ourHead,
+      theirHead,
+      decision.result,
+    );
+
+    return { type: 'merged', head };
+  }
+
+  private describeDivergence(
+    ourHead: Hash,
+    theirHead: Hash,
+    base: Hash,
+  ): MergeInput<S, C> {
+    return {
+      base: this._resolver.resolveState(base),
+      ours: this._resolver.resolveState(ourHead),
+      theirs: this._resolver.resolveState(theirHead),
+      ourCommands: this.decodeCommandsSince(ourHead, base),
+      theirCommands: this.decodeCommandsSince(theirHead, base),
+    };
+  }
+
+  private decodeCommandsSince(head: Hash, base: Hash): ReadonlyArray<C> | null {
+    const encoded = collectFirstParentCommands(this._graph, head, base);
+
+    return (
+      encoded?.map((json) => this._options.codec.decodeCommand(json)) ?? null
+    );
+  }
+
+  private async commitMerge(
+    branch: string,
+    ourHead: Hash,
+    theirHead: Hash,
+    result: MergeResult<S, C>,
+  ): Promise<Hash> {
+    const merge = createCommit({
+      parents: [ourHead, theirHead],
+      delta: this.encodeDelta(result),
+      meta: this.makeMeta(),
+    });
+
+    await this.addCommits([merge]);
+    await this.moveRef(branchRef(branch), ourHead, merge.hash);
+
+    return merge.hash;
+  }
+
+  private encodeDelta(result: MergeResult<S, C>): Delta {
+    const { codec } = this._options;
+
+    if ('state' in result) {
+      return { type: 'state', state: codec.encodeState(result.state) };
+    }
+
+    return {
+      type: 'commands',
+      commands: result.commands.map((c) => codec.encodeCommand(c)),
+    };
+  }
+
+  private makeMeta(): ChangeMeta {
+    const { author, clock = Date.now } = this._options;
+
+    return { author, time: clock() };
   }
 
   private async readRequiredHead(ref: RefName): Promise<Hash> {
