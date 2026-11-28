@@ -44,4 +44,13 @@ export class UndoHistory {
   public recordRedo(commit: Promise<Hash>): void {
     this._undo.push(commit);
   }
+
+  /** Follows commits that were replaced, e.g. by a rebase. */
+  public remap(replaced: ReadonlyMap<Hash, Hash>): void {
+    const follow = (commit: Promise<Hash>) =>
+      commit.then((hash) => replaced.get(hash) ?? hash);
+
+    this._undo.splice(0, this._undo.length, ...this._undo.map(follow));
+    this._redo.splice(0, this._redo.length, ...this._redo.map(follow));
+  }
 }
