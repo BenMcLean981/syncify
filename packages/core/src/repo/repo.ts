@@ -9,12 +9,14 @@ import {
 import { collectFirstParentCommands } from '../graph/collect-first-parent-commands';
 import { CommitGraph } from '../graph/commit-graph';
 import { compareHeads, type Relation } from '../graph/compare-heads';
+import { listMissing } from '../graph/list-missing';
 import type {
   MergeInput,
   MergeResult,
   MergeStrategy,
 } from '../merge/merge-strategy';
 import type { Codec, Model } from '../model/model';
+import type { Remote } from '../remote/remote';
 import { StateResolver } from '../state/state-resolver';
 import type { ObjectStore, RefName, RefStore } from '../storage/stores';
 
@@ -31,6 +33,8 @@ export type RepoOptions<S, C> = {
   readonly author: string;
   /** Defaults to Date.now. */
   readonly clock?: () => number;
+  /** Remotes by name, e.g. { origin: httpRemote(url) }. */
+  readonly remotes?: Readonly<Record<string, Remote>>;
 };
 
 export const MAIN = 'main';
@@ -40,6 +44,11 @@ export type MergeOutcome<S, C> =
   | { readonly type: 'fast-forward'; readonly head: Hash }
   | { readonly type: 'merged'; readonly head: Hash }
   | { readonly type: 'deferred'; readonly pending: PendingMerge<S, C> };
+
+export type PushOutcome =
+  | { readonly type: 'pushed' }
+  | { readonly type: 'up-to-date' }
+  | { readonly type: 'rejected' };
 
 /** A divergence the strategy could not resolve; see Repo.completeMerge. */
 export type PendingMerge<S, C> = MergeInput<S, C> & {
@@ -111,6 +120,29 @@ export class Repo<S, C> {
     await this._options.objects.save(fresh);
   }
 
+  private getRemote(name: string): Remote {
+    const remote = this._options.remotes?.[name];
+
+    if (remote === undefined) {
+      throw new Error(`No remote "${name}".`);
+    }
+
+    return remote;
+  }
+
+  /** For refs that mirror another replica: set unconditionally. */
+  private async overwriteRef(ref: RefName, next: Hash): Promise<void> {
+    const { refs } = this._options;
+    let current = await refs.read(ref);
+
+    while (
+      current !== next &&
+      !(await refs.compareAndSwap(ref, current, next))
+    ) {
+      current = await refs.read(ref);
+    }
+  }
+
   private async moveRef(
     ref: RefName,
     expected: Hash | undefined,
@@ -125,6 +157,51 @@ export class Repo<S, C> {
     const head = await this.readRequiredHead(from);
 
     await this.moveRef(branchRef(branch), undefined, head);
+  }
+
+  /** Brings in the remote's commits and mirrors its branches as remotes/<name>/*. */
+  public async fetch(remote: string): Promise<void> {
+    const connection = this.getRemote(remote);
+    const advertised = await connection.listRefs();
+
+    const want = Object.values(advertised).filter((h) => !this._graph.has(h));
+    const have = [...(await this._options.refs.list()).values()];
+    await this.addCommits(await connection.fetch(want, have));
+
+    for (const [ref, head] of Object.entries(advertised)) {
+      await this.overwriteRef(trackingRefFor(remote, ref), head);
+    }
+  }
+
+  /**
+   * Sends `branch` to the remote, expecting the remote head to be where we
+   * last saw it. Rejected when someone else pushed first.
+   */
+  public async push(branch: string, remote: string): Promise<PushOutcome> {
+    const head = await this.readRequiredHead(branchRef(branch));
+    const tracking = remoteRef(remote, branch);
+    const expected = await this.readHead(tracking);
+
+    if (head === expected) {
+      return { type: 'up-to-date' };
+    }
+
+    const commits = listMissing(
+      this._graph,
+      [head],
+      expected ? [expected] : [],
+    );
+    const result = await this.getRemote(remote).push(commits, [
+      { ref: branchRef(branch), expected, next: head },
+    ]);
+
+    if (!result.ok) {
+      return { type: 'rejected' };
+    }
+
+    await this.overwriteRef(tracking, head);
+
+    return { type: 'pushed' };
   }
 
   public async compare(ours: RefName, theirs: RefName): Promise<Relation> {
@@ -298,4 +375,9 @@ export function branchRef(branch: string): RefName {
 
 export function remoteRef(remote: string, branch: string): RefName {
   return `remotes/${remote}/${branch}`;
+}
+
+/** "heads/main" on remote "origin" is tracked locally as "remotes/origin/main". */
+function trackingRefFor(remote: string, ref: RefName): RefName {
+  return remoteRef(remote, ref.replace(/^heads\//, ''));
 }
