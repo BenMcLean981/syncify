@@ -246,6 +246,40 @@ importers:
         specifier: 'catalog:'
         version: 3.2.7(@types/node@26.6.11)(jsdom@25.0.1)(lightningcss@1.33.0)
 
+  packages/http:
+    dependencies:
+      '@syncify/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@syncify/oxfmt-config':
+        specifier: workspace:*
+        version: link:../../configs/oxfmt-config
+      '@syncify/oxlint-config':
+        specifier: workspace:*
+        version: link:../../configs/oxlint-config
+      '@syncify/typescript-config':
+        specifier: workspace:*
+        version: link:../../configs/typescript-config
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 3.2.7(vitest@3.2.7(@types/node@26.6.11)(jsdom@25.0.1)(lightningcss@1.33.0))
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.71.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0
+      tsdown:
+        specifier: 'catalog:'
+        version: 0.23.7(tsx@4.23.15)(typescript@7.0.2)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 3.2.7(@types/node@26.6.11)(jsdom@25.0.1)(lightningcss@1.33.0)
+
   packages/node:
     dependencies:
       '@syncify/core':
