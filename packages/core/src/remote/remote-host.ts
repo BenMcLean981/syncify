@@ -1,4 +1,5 @@
 import type { Commit, Hash } from '../commit/commit';
+import { SerialQueue } from '../concurrency/serial-queue';
 import { collectAncestors } from '../graph/collect-ancestors';
 import { CommitGraph } from '../graph/commit-graph';
 import { listMissing } from '../graph/list-missing';
@@ -17,7 +18,7 @@ export class RemoteHost implements Remote {
 
   private readonly _refs: RefStore;
 
-  private _pushes: Promise<unknown> = Promise.resolve();
+  private readonly _pushes = new SerialQueue();
 
   private constructor(
     graph: CommitGraph,
@@ -54,10 +55,7 @@ export class RemoteHost implements Remote {
     commits: ReadonlyArray<Commit>,
     updates: ReadonlyArray<RefUpdate>,
   ): Promise<PushResult> {
-    const result = this._pushes.then(() => this.applyPush(commits, updates));
-    this._pushes = result.catch(() => undefined);
-
-    return result;
+    return this._pushes.run(() => this.applyPush(commits, updates));
   }
 
   /** Runs inside the push queue, so check-then-swap cannot interleave. */
