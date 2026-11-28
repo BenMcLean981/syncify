@@ -14,6 +14,7 @@ import {
 import { CommitGraph } from '../graph/commit-graph';
 import { compareHeads, type Relation } from '../graph/compare-heads';
 import { listMissing } from '../graph/list-missing';
+import type { Json } from '../json';
 import type {
   MergeInput,
   MergeResult,
@@ -147,9 +148,19 @@ export class Repo<S, C> {
   ): Promise<Hash> {
     const ref = branchRef(branch);
     const head = await this.readRequiredHead(ref);
+
+    return this.commitDelta(ref, head, this.encodeDelta({ commands }), reverts);
+  }
+
+  private async commitDelta(
+    ref: RefName,
+    head: Hash,
+    delta: Delta,
+    reverts?: Hash,
+  ): Promise<Hash> {
     const commit = createCommit({
       parents: [head],
-      delta: this.encodeDelta({ commands }),
+      delta,
       meta: { ...this.makeMeta(), reverts },
     });
 
@@ -514,7 +525,40 @@ export class Repo<S, C> {
    * made since are kept. Requires the model to implement invert.
    */
   public async revert(branch: string, target: Hash): Promise<Hash> {
-    return this.commit(branch, this.invertCommit(target), target);
+    if (this._options.model.invert) {
+      return this.commit(branch, this.invertCommit(target), target);
+    }
+
+    return this.revertByReplay(branch, target);
+  }
+
+  /**
+   * For models without invert: the state as if `target` had never happened,
+   * found by replaying the commits after it, stored as a state delta.
+   */
+  private async revertByReplay(branch: string, target: Hash): Promise<Hash> {
+    const ref = branchRef(branch);
+    const head = await this.readRequiredHead(ref);
+    const later = collectFirstParentCommits(this._graph, head, target);
+    const { codec, model } = this._options;
+
+    if (later === null) {
+      throw new Error(UNDO_ACROSS_MERGE);
+    }
+
+    const state = selectCommandsToReplay(later)
+      .map((j) => codec.decodeCommand(j))
+      .reduce(
+        (s, command) => model.apply(s, command),
+        this._resolver.resolveState(this._graph.get(target).parents[0]),
+      );
+
+    return this.commitDelta(
+      ref,
+      head,
+      { type: 'state', state: codec.encodeState(state) },
+      target,
+    );
   }
 
   /** Redoes `target` by committing its commands again on top of `branch`. */
@@ -584,6 +628,51 @@ export function branchRef(branch: string): RefName {
 
 export function remoteRef(remote: string, branch: string): RefName {
   return `remotes/${remote}/${branch}`;
+}
+
+const UNDO_ACROSS_MERGE =
+  'This change was made before a merge, so it cannot be undone.';
+
+/**
+ * The commands of `later` that still have an effect: earlier undos cancel
+ * their targets. Throws when a merge or a state replacement is in the way,
+ * since replaying commands cannot reproduce those.
+ */
+function selectCommandsToReplay(
+  later: ReadonlyArray<Commit>,
+): ReadonlyArray<Json> {
+  const hashes = new Set(later.map((c) => c.hash));
+  const undone = new Set<Hash>();
+
+  for (const commit of later) {
+    const reverts = readReverts(commit);
+
+    if (
+      commit.parents.length > 1 ||
+      (commit.delta.type === 'state' && !reverts)
+    ) {
+      throw new Error(UNDO_ACROSS_MERGE);
+    }
+
+    if (reverts && commit.delta.type === 'state') {
+      if (!hashes.has(reverts)) {
+        throw new Error(UNDO_ACROSS_MERGE);
+      }
+
+      undone.add(reverts);
+      undone.add(commit.hash);
+    }
+  }
+
+  return later
+    .filter((c) => !undone.has(c.hash))
+    .flatMap((c) => (c.delta.type === 'commands' ? c.delta.commands : []));
+}
+
+function readReverts(commit: Commit): Hash | undefined {
+  return commit.parents.length === 0
+    ? undefined
+    : (commit.meta as ChangeMeta).reverts;
 }
 
 function classifyCommit(

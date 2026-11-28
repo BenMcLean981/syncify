@@ -45,6 +45,15 @@ export class UndoHistory {
     this._undo.push(commit);
   }
 
+  /** Drops an undone edit that turned out not to be undoable. */
+  public forgetRedo(commit: Promise<Hash>): void {
+    const index = this._redo.indexOf(commit);
+
+    if (index !== -1) {
+      this._redo.splice(index, 1);
+    }
+  }
+
   /** Follows commits that were replaced, e.g. by a rebase. */
   public remap(replaced: ReadonlyMap<Hash, Hash>): void {
     const follow = (commit: Promise<Hash>) =>
