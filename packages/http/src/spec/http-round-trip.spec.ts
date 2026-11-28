@@ -2,6 +2,8 @@ import {
   MAIN,
   MemoryObjectStore,
   MemoryRefStore,
+  NetworkError,
+  RemoteError,
   RemoteHost,
   Repo,
   branchRef,
@@ -72,9 +74,12 @@ describe('HttpRemote with createRemoteHandler', () => {
     });
 
     const remote = new HttpRemote('https://example.test/x', async () => copy);
-    await expect(remote.listRefs()).rejects.toThrow(
-      /400.*does not match its hash/,
-    );
+    const failure = await remote.listRefs().catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(RemoteError);
+    expect(failure).toMatchObject({
+      status: 400,
+      message: 'The server answered 400: Commit "abc" does not match its hash.',
+    });
   });
 });
 
@@ -96,6 +101,21 @@ describe('HttpRemote with the browser fetch', () => {
     );
 
     expect(await remote.listRefs()).toEqual({});
+  });
+});
+
+describe('HttpRemote when the server cannot be reached', () => {
+  it('raises a NetworkError', async () => {
+    const unreachable = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+
+    const remote = new HttpRemote(
+      'https://example.test/api/docs/doc-1',
+      unreachable,
+    );
+
+    await expect(remote.listRefs()).rejects.toBeInstanceOf(NetworkError);
   });
 });
 

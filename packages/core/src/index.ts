@@ -18,3 +18,4 @@ export * from './sync/sync-engine';
 export * from './sync/synced-document';
 export * from './concurrency/serial-queue';
 export * from './merge/selectable-merge-strategy';
+export * from './remote/remote-errors';
