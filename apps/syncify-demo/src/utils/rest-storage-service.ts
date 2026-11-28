@@ -4,6 +4,7 @@ import {
   StoredCommitSnapshot,
   StoredLocalBranch,
 } from '@syncify/core';
+
 import { RestCommitSnapshotRepository } from './rest-commit-snapshot-repository';
 import { RestLocalBranchRepository } from './rest-local-branch-repository';
 

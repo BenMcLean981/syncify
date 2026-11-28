@@ -1,6 +1,6 @@
 export function takeWhile<T>(
   it: Iterable<T>,
-  continueCb: (t: T) => boolean
+  continueCb: (t: T) => boolean,
 ): Iterable<T> {
   const iterator = it[Symbol.iterator]();
 

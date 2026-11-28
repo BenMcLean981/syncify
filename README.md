@@ -1,38 +1,45 @@
-# Turborepo kitchen sink starter
+# Syncify
 
-This Turborepo starter is maintained by the Turborepo core team.
+Git-style version control and sync for arbitrary data structures. You
+describe your state and the commands that change it; Syncify keeps a commit
+graph of those commands, syncs it with a server, and merges divergent
+histories with strategies you choose.
 
-This example also shows how to use [Workspace Configurations](https://turbo.build/repo/docs/core-concepts/monorepos/configuring-workspaces).
+This workspace is managed with [`@stack-dev/cli`](https://www.npmjs.com/package/@stack-dev/cli):
+pnpm workspaces with a dependency catalog, oxlint, oxfmt, tsdown and
+TypeScript 7.
 
-## Using this example
+## Layout
 
-Run the following command:
+| Path                   | What it is                                      |
+| ---------------------- | ----------------------------------------------- |
+| `packages/core`        | Commit model, branches, remotes and syncing     |
+| `packages/node`        | Node adapters (disk-backed storage)             |
+| `packages/react`       | React bindings                                  |
+| `apps/syncify-demo`    | Vite + React demo client                        |
+| `apps/syncify-server`  | Fastify server the demo syncs with              |
+| `configs/*`            | Shared TypeScript, oxlint and oxfmt configs     |
 
-```sh
-npx create-turbo@latest -e kitchen-sink
+## Development
+
+```bash
+pnpm install
+pnpm build
+pnpm test
+pnpm ok        # check-types, lint, format:check and test
 ```
 
-## What's inside?
+Run the demo with the server and client in two terminals:
 
-This Turborepo includes the following packages and apps:
+```bash
+pnpm --filter @syncify/syncify-server dev   # http://localhost:3001
+pnpm --filter @syncify/syncify-demo dev     # http://localhost:3000
+```
 
-### Apps and Packages
+## Adding packages
 
-- `api`: an [Express](https://expressjs.com/) server
-- `storefront`: a [Next.js](https://nextjs.org/) app
-- `admin`: a [Vite](https://vitejs.dev/) single page app
-- `blog`: a [Remix](https://remix.run/) blog
-- `@syncify/eslint-config`: ESLint configurations used throughout the monorepo
-- `@syncify/logger`: isomorphic logger (a small wrapper around console.log)
-- `@syncify/ui`: a dummy React UI library (which contains `<CounterButton>` and `<Link>` components)
-- `@syncify/typescript-config`: tsconfig.json's used throughout the monorepo
-
-Each package and app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+```bash
+npm install -g @stack-dev/cli
+stack g my-library --type library
+stack link @syncify/core     # from inside the new package
+```

@@ -14,7 +14,7 @@ export type StoredCommitSnapshot = CommitSnapshot & Identifiable;
 export type StoredLocalBranch = LocalBranch & Identifiable;
 
 export function makeStoredCommitSnapshot(
-  commit: CommitSnapshot
+  commit: CommitSnapshot,
 ): StoredCommitSnapshot {
   return {
     id: getCommitId(commit),

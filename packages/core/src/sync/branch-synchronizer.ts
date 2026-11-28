@@ -1,4 +1,4 @@
-import type { Workspace } from "../workspace";
+import type { Workspace } from '../workspace';
 
 /**
  * Synchronization state where the branch was fast-forward-able.
@@ -26,13 +26,13 @@ export type SynchronizationState<TState> =
   | ConflictState<TState>;
 
 export function isSynced<TState>(
-  result: SynchronizationState<TState>
+  result: SynchronizationState<TState>,
 ): result is SyncedState<TState> {
   return result.status === 'Synced';
 }
 
 export function isConflict<TState>(
-  result: SynchronizationState<TState>
+  result: SynchronizationState<TState>,
 ): result is ConflictState<TState> {
   return result.status === 'Conflict';
 }
@@ -50,5 +50,8 @@ export interface BranchSynchronizer<TState> {
    *
    * @returns Either a synchronized merged workspace, or a workspace in conflict..
    */
-  synchronize(workspace: Workspace<TState>, branchName: string): Promise<SynchronizationState<TState>>;
+  synchronize(
+    workspace: Workspace<TState>,
+    branchName: string,
+  ): Promise<SynchronizationState<TState>>;
 }

@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { AddCommand } from "../add-command";
-import { TestState } from "../test-state";
+import { describe, expect, it } from 'vitest';
 
-describe("AddCommand", () => {
-  describe("apply", () => {
-    it("Adds a value to the test state.", () => {
+import { AddCommand } from '../add-command';
+import { TestState } from '../test-state';
+
+describe('AddCommand', () => {
+  describe('apply', () => {
+    it('Adds a value to the test state.', () => {
       const state = new TestState(6);
 
       const command = new AddCommand(2);
@@ -16,8 +17,8 @@ describe("AddCommand", () => {
     });
   });
 
-  describe("Memento", () => {
-    it("Gets and restores from a snapshot.", () => {
+  describe('Memento', () => {
+    it('Gets and restores from a snapshot.', () => {
       const state = new TestState(6);
 
       const command = new AddCommand(2);

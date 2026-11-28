@@ -21,7 +21,7 @@ export class InMemoryWorkspace<TState> implements Workspace<TState> {
   private constructor(
     commits: Record<string, Commit<TState>>,
     branches: Branches,
-    id: string = generateUUID()
+    id: string = generateUUID(),
   ) {
     this._commits = commits;
     this._branches = branches;
@@ -38,7 +38,7 @@ export class InMemoryWorkspace<TState> implements Workspace<TState> {
 
   public get initialHash(): string {
     const initialCommit = Object.values(this._commits).find(
-      (c) => c instanceof InitialCommit
+      (c) => c instanceof InitialCommit,
     );
 
     if (initialCommit === undefined) {
@@ -49,13 +49,13 @@ export class InMemoryWorkspace<TState> implements Workspace<TState> {
   }
 
   public static makeNew<TState extends Memento>(
-    initial: TState
+    initial: TState,
   ): Workspace<TState> {
     const initialCommit = new InitialCommit(initial);
 
     return new InMemoryWorkspace(
       InMemoryWorkspace.convertCommits([initialCommit]),
-      BranchesImp.makeNew(makeLocalBranch(MAIN_BRANCH, initialCommit.hash))
+      BranchesImp.makeNew(makeLocalBranch(MAIN_BRANCH, initialCommit.hash)),
     );
   }
 
@@ -64,7 +64,7 @@ export class InMemoryWorkspace<TState> implements Workspace<TState> {
   }
 
   private static convertCommits<TState>(
-    commits: Iterable<Commit<TState>>
+    commits: Iterable<Commit<TState>>,
   ): Record<string, Commit<TState>> {
     const result: Record<string, Commit<TState>> = {};
 
@@ -112,14 +112,14 @@ export class InMemoryWorkspace<TState> implements Workspace<TState> {
     return new InMemoryWorkspace(
       { ...this._commits, [commit.hash]: commit },
       this._branches,
-      this._id
+      this._id,
     );
   }
 
   public addCommits(commits: Iterable<Commit<TState>>): Workspace<TState> {
     return [...commits].reduce(
       (w, c) => w.addCommit(c),
-      this as Workspace<TState>
+      this as Workspace<TState>,
     );
   }
 
@@ -127,7 +127,7 @@ export class InMemoryWorkspace<TState> implements Workspace<TState> {
     branches.getAll().forEach((branch) => {
       if (!this.hasCommit(branch.head)) {
         throw new Error(
-          `Missing hash "${branch.head}" for branch "${branch.name}".`
+          `Missing hash "${branch.head}" for branch "${branch.name}".`,
         );
       }
     });
@@ -147,7 +147,7 @@ export class InMemoryWorkspace<TState> implements Workspace<TState> {
         haveSameItems(
           Object.values(this._commits),
           Object.values(other._commits),
-          (c1, c2) => c1.hash === c2.hash
+          (c1, c2) => c1.hash === c2.hash,
         ) && this._branches.equals(other._branches)
       );
     } else {

@@ -3,9 +3,9 @@ import type { Subject } from '../observer';
 import { SubjectImp } from '../observer';
 import { type ObservableRepository } from './observable-repository';
 
-export class InMemoryRepository<T extends Identifiable>
-  implements ObservableRepository<T>
-{
+export class InMemoryRepository<
+  T extends Identifiable,
+> implements ObservableRepository<T> {
   private readonly _items: Record<ID, T> = {};
 
   private readonly _onAdd = new SubjectImp<T>();

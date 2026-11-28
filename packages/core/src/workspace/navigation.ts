@@ -4,7 +4,7 @@ import type { Workspace } from './workspace';
 export function getAllPreviousCommitsHashes<TState>(
   workspace: Workspace<TState>,
   hash: string,
-  stop?: (c: Commit<TState>) => boolean
+  stop?: (c: Commit<TState>) => boolean,
 ): Set<string> {
   if (stop?.(workspace.getCommit(hash))) {
     return new Set();

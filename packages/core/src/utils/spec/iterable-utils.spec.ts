@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { takeWhile } from '../iterable-utils';
+
 import { equalInOrder, isEmpty } from '../iterable-checks';
+import { takeWhile } from '../iterable-utils';
 
 describe('takeWhile', () => {
   it('Returns empty for empty and continueCb returns false.', () => {

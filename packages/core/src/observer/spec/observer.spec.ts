@@ -1,9 +1,10 @@
-import { type Subject } from "../subject";
-import { SubjectImp } from "../subject-imp";
-import { DelegateObserver } from "../delegate-observer";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-describe("Observer", () => {
+import { DelegateObserver } from '../delegate-observer';
+import { type Subject } from '../subject';
+import { SubjectImp } from '../subject-imp';
+
+describe('Observer', () => {
   let fn: Mock;
   let subject: Subject<number>;
 
@@ -20,7 +21,7 @@ describe("Observer", () => {
     expect(fn).toBeCalledTimes(0);
   });
 
-  it("Notifies observer once attached.", async () => {
+  it('Notifies observer once attached.', async () => {
     const observer = new DelegateObserver(fn);
 
     subject.attach(observer);
@@ -30,7 +31,7 @@ describe("Observer", () => {
     expect(fn).toBeCalledTimes(1);
   });
 
-  it("Stops notifying observer once detached.", async () => {
+  it('Stops notifying observer once detached.', async () => {
     const observer = new DelegateObserver(fn);
 
     subject.attach(observer);
