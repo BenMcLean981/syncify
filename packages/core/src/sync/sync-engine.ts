@@ -104,7 +104,13 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
   public apply(...commands: ReadonlyArray<C>): void {
     const state = this._repo.applyCommands(this._snapshot.state, commands);
-    this.publish({ ...this._snapshot, state });
+    const { sync } = this._snapshot;
+    const pendingCommits = sync.pendingCommits + 1;
+    this.publish({
+      ...this._snapshot,
+      state,
+      sync: { ...sync, pendingCommits },
+    });
 
     this._unsaved.push(commands);
     const commit = this.enqueueLocal(async () => {
@@ -292,12 +298,13 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       const saved = await this._repo.readState(branchRef(this._branch));
       const state = this._repo.applyCommands(saved, this._unsaved.flat());
       const relation = await this.describeRelation();
+      const pendingCommits = relation.pendingCommits + this._unsaved.length;
 
       this.publish({
         ...this._snapshot,
         state,
         conflict: this.describeConflict(),
-        sync: { ...this._snapshot.sync, ...sync, ...relation },
+        sync: { ...this._snapshot.sync, ...sync, ...relation, pendingCommits },
       });
     });
   }

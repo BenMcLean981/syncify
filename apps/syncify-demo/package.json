@@ -12,7 +12,8 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@syncify/browser": "workspace:*",
@@ -24,6 +25,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@playwright/test": "1.56.1",
     "@syncify/oxfmt-config": "workspace:*",
     "@syncify/oxlint-config": "workspace:*",
     "@syncify/typescript-config": "workspace:*",
