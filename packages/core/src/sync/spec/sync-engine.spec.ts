@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { manual, replayTheirs } from '../../merge/strategies';
 import type { Remote } from '../../remote/remote';
+import { RemoteError } from '../../remote/remote-errors';
 import { RemoteHost } from '../../remote/remote-host';
 import { SwitchableRemote } from '../../remote/switchable-remote';
 import { branchRef, MAIN, remoteRef, Repo } from '../../repo/repo';
@@ -144,7 +145,7 @@ describe('SyncEngine while offline', () => {
       connection: 'offline',
       relation: 'ahead',
       pendingCommits: 2,
-      lastError: 'The network is unavailable.',
+      lastError: { kind: 'network', message: 'The network is unavailable.' },
     });
 
     remote.setOnline(true);
@@ -330,10 +331,39 @@ describe('SyncEngine undo and redo', () => {
     await doc.waitUntilSaved();
 
     expect(doc.snapshot.state).toEqual({ value: 30 });
-    expect(doc.snapshot.sync.lastError).toBe(
-      'Could not undo: This change was made before a merge, so it cannot be undone.',
-    );
+    expect(doc.snapshot.sync.lastError).toEqual({
+      kind: 'local',
+      message:
+        'Could not undo: This change was made before a merge, so it cannot be undone.',
+    });
     expect(doc.snapshot).toMatchObject({ canUndo: false, canRedo: false });
+    await doc.close();
+  });
+});
+
+describe('SyncEngine when the server fails', () => {
+  it('reports a server error without claiming to be offline', async () => {
+    const failing: Remote = {
+      listRefs: async () => {
+        throw new RemoteError('The server answered 500: disk full', 500);
+      },
+      fetch: async () => [],
+      push: async () => ({ ok: true }),
+    };
+    const doc = await SyncEngine.start({
+      repo: await openRepo('laptop', failing),
+      strategy: manual(),
+    });
+
+    await doc.syncNow();
+
+    expect(doc.snapshot.sync).toMatchObject({
+      connection: 'online',
+      lastError: {
+        kind: 'server',
+        message: 'The server answered 500: disk full',
+      },
+    });
     await doc.close();
   });
 });

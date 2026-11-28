@@ -1,4 +1,5 @@
 import type { Remote } from './remote';
+import { NetworkError } from './remote-errors';
 
 /**
  * Wraps a remote with an on/off switch. While off, every call fails as if
@@ -34,7 +35,7 @@ export class SwitchableRemote implements Remote {
 
   private assertOnline(): void {
     if (!this._online) {
-      throw new Error('The network is unavailable.');
+      throw new NetworkError('The network is unavailable.');
     }
   }
 }
