@@ -11,6 +11,91 @@ test('an edit in one tab appears in another', async ({ browser }) => {
   await expect(status(laptop)).toHaveText('Synced');
 });
 
+test('edits made offline on both sides merge automatically', async ({
+  browser,
+}) => {
+  const { laptop, phone } = await openPairAt(browser, 10);
+
+  await setOffline(laptop, true);
+  await apply(laptop, 'Add', 5);
+  await apply(phone, 'Multiply', 2);
+  await expect(status(phone)).toHaveText('Synced');
+  await expect(status(laptop)).toHaveText('Offline · 1 waiting');
+
+  await setOffline(laptop, false);
+
+  await expect(value(laptop)).toHaveText('30');
+  await expect(value(phone)).toHaveText('30');
+});
+
+test('a clash can be resolved by hand', async ({ browser }) => {
+  const { laptop, phone } = await openPairAt(browser, 10);
+  await laptop.getByLabel('When edits clash').selectOption('ask');
+
+  await setOffline(laptop, true);
+  await apply(laptop, 'Add', 5);
+  await apply(phone, 'Multiply', 2);
+  await expect(status(phone)).toHaveText('Synced');
+  await setOffline(laptop, false);
+
+  await expect(status(laptop)).toHaveText('Conflict');
+  await laptop.getByRole('button', { name: 'Theirs, then mine 25' }).click();
+
+  await expect(value(laptop)).toHaveText('25');
+  await expect(value(phone)).toHaveText('25');
+  await expect(status(laptop)).toHaveText('Synced');
+});
+
+test('undo removes only your own edit, keeping merged work', async ({
+  browser,
+}) => {
+  const { laptop, phone } = await openPairAt(browser, 10);
+
+  await setOffline(laptop, true);
+  await apply(laptop, 'Add', 5);
+  await apply(phone, 'Multiply', 2);
+  await expect(status(phone)).toHaveText('Synced');
+  await setOffline(laptop, false);
+  await expect(value(phone)).toHaveText('30');
+
+  await phone.getByRole('button', { name: 'Undo' }).click();
+
+  await expect(value(phone)).toHaveText('15');
+  await expect(value(laptop)).toHaveText('15');
+});
+
+test('changes made offline survive a reload and sync later', async ({
+  browser,
+}) => {
+  const { laptop, phone } = await openPairAt(browser, 10);
+
+  await setOffline(laptop, true);
+  await apply(laptop, 'Add', 1);
+  await apply(laptop, 'Add', 1);
+  await expect(status(laptop)).toHaveText('Offline · 2 waiting');
+
+  await laptop.reload();
+  await expect(value(laptop)).toHaveText('12');
+  await expect(status(laptop)).toHaveText('Synced');
+  await expect(value(phone)).toHaveText('12');
+});
+
+/** Two tabs on a fresh document whose value is already `start` on both. */
+async function openPairAt(browser: Browser, start: number) {
+  const url = `/#${uniqueDocument()}`;
+  const laptop = await openTab(browser, url);
+  const phone = await openTab(browser, url);
+
+  await apply(laptop, 'Set', start);
+  await expect(value(phone)).toHaveText(String(start));
+
+  return { laptop, phone };
+}
+
+async function setOffline(page: Page, offline: boolean): Promise<void> {
+  await page.getByLabel('Work offline').setChecked(offline);
+}
+
 /** Each tab gets its own browser context: its own storage, so its own replica. */
 async function openTab(browser: Browser, url: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
