@@ -11,6 +11,7 @@ import { SyncedWorkspaceState } from '@syncify/react';
 import { useState } from 'react';
 import { FaTimes } from 'react-icons/fa';
 import { FaDivide, FaMinus, FaPlus } from 'react-icons/fa6';
+
 import { Button } from './button';
 
 export type SynchronizedWorkspaceViewProps = {
@@ -18,7 +19,7 @@ export type SynchronizedWorkspaceViewProps = {
 };
 
 export function SynchronizedWorkspaceView(
-  props: SynchronizedWorkspaceViewProps
+  props: SynchronizedWorkspaceViewProps,
 ) {
   const { state } = props;
 
@@ -68,7 +69,7 @@ export function SynchronizedWorkspaceView(
   }
 
   return (
-    <main className="w-full h-full flex flex-col justify-center items-center gap-16">
+    <main className='w-full h-full flex flex-col justify-center items-center gap-16'>
       <h1 className={'text-4xl text-orange-300'}>
         Welcome to the Syncify Demo!
       </h1>
@@ -83,7 +84,7 @@ export function SynchronizedWorkspaceView(
           className={
             'text-2xl bg-white border-2 border-black rounded p-2 w-[100px]'
           }
-          type="number"
+          type='number'
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />

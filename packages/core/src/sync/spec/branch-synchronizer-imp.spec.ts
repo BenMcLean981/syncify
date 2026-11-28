@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { MAIN_BRANCH, makeRemoteBranch } from '../../branches';
 import { CommandCommit, Commit } from '../../commit';
 import { InMemoryRemoteFetcher } from '../../remote-fetcher/in-memory-remote-fetcher';
@@ -45,16 +46,16 @@ describe('BranchSynchronizerImp', () => {
     const fetcher = new InMemoryRemoteFetcher(
       base,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
     const synchronizer = new BranchSynchronizerImp(
       fetcher,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
 
     await expect(() =>
-      synchronizer.synchronize(base, 'foo')
+      synchronizer.synchronize(base, 'foo'),
     ).rejects.toThrowError();
   });
 
@@ -62,12 +63,12 @@ describe('BranchSynchronizerImp', () => {
     const fetcher = new InMemoryRemoteFetcher<TestState>(
       undefined,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
     const synchronizer = new BranchSynchronizerImp(
       fetcher,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
 
     const result = await synchronizer.synchronize(base);
@@ -79,12 +80,12 @@ describe('BranchSynchronizerImp', () => {
     const fetcher = new InMemoryRemoteFetcher(
       ahead1,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
     const synchronizer = new BranchSynchronizerImp(
       fetcher,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
 
     const result = await synchronizer.synchronize(ahead1);
@@ -96,12 +97,12 @@ describe('BranchSynchronizerImp', () => {
     const fetcher = new InMemoryRemoteFetcher(
       base,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
     const synchronizer = new BranchSynchronizerImp(
       fetcher,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
 
     const result = await synchronizer.synchronize(ahead1);
@@ -113,12 +114,12 @@ describe('BranchSynchronizerImp', () => {
     const fetcher = new InMemoryRemoteFetcher(
       ahead1,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
     const synchronizer = new BranchSynchronizerImp(
       fetcher,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
 
     const result = await synchronizer.synchronize(base);
@@ -130,12 +131,12 @@ describe('BranchSynchronizerImp', () => {
     const fetcher = new InMemoryRemoteFetcher(
       ahead1,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
     const synchronizer = new BranchSynchronizerImp(
       fetcher,
       restoreTestCommand,
-      restoreTestState
+      restoreTestState,
     );
 
     const result = await synchronizer.synchronize(ahead2);
@@ -143,7 +144,7 @@ describe('BranchSynchronizerImp', () => {
     const withBoth = ahead2
       .addCommit(c1)
       .setBranches(
-        ahead2.branches.upsertBranch(makeRemoteBranch(MAIN_BRANCH, c1.hash))
+        ahead2.branches.upsertBranch(makeRemoteBranch(MAIN_BRANCH, c1.hash)),
       );
 
     expectConflict(result, withBoth);
@@ -152,7 +153,7 @@ describe('BranchSynchronizerImp', () => {
   function expectSynced(
     result: SynchronizationState<TestState>,
     remote: Workspace<TestState>,
-    expectedState: TestState
+    expectedState: TestState,
   ): void {
     if (!isSynced(result)) {
       expect.fail('Not synced.');
@@ -164,7 +165,7 @@ describe('BranchSynchronizerImp', () => {
 
   function expectConflict(
     result: SynchronizationState<TestState>,
-    expectedWorkspace: Workspace<TestState>
+    expectedWorkspace: Workspace<TestState>,
   ): void {
     if (!isConflict(result)) {
       expect.fail('Not in conflict.');

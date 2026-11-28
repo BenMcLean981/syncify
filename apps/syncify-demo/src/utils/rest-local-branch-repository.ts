@@ -1,9 +1,8 @@
 import { ID, Repository, StoredLocalBranch } from '@syncify/core';
+
 import { throwResponseError } from './utils';
 
-export class RestLocalBranchRepository
-  implements Repository<StoredLocalBranch>
-{
+export class RestLocalBranchRepository implements Repository<StoredLocalBranch> {
   private readonly _workspaceId: string;
 
   public constructor(workspaceId: string) {
@@ -12,7 +11,7 @@ export class RestLocalBranchRepository
 
   public async contains(id: ID): Promise<boolean> {
     const response = await fetch(
-      `/api/workspaces/${this._workspaceId}/branches/${id}`
+      `/api/workspaces/${this._workspaceId}/branches/${id}`,
     );
 
     if (response.status === 200) {
@@ -26,7 +25,7 @@ export class RestLocalBranchRepository
 
   public async getAll(): Promise<ReadonlyArray<StoredLocalBranch>> {
     const response = await fetch(
-      `/api/workspaces/${this._workspaceId}/branches`
+      `/api/workspaces/${this._workspaceId}/branches`,
     );
 
     if (!response.ok) {
@@ -42,7 +41,7 @@ export class RestLocalBranchRepository
 
   public async get(id: ID): Promise<StoredLocalBranch> {
     const response = await fetch(
-      `/api/workspaces/${this._workspaceId}/branch/${id}`
+      `/api/workspaces/${this._workspaceId}/branch/${id}`,
     );
 
     if (!response.ok) {
@@ -63,7 +62,7 @@ export class RestLocalBranchRepository
           'content-type': 'application/json',
         },
         body: JSON.stringify(item),
-      }
+      },
     );
 
     if (!response.ok) {
@@ -80,7 +79,7 @@ export class RestLocalBranchRepository
           'content-type': 'application/json',
         },
         body: JSON.stringify(item),
-      }
+      },
     );
 
     if (!response.ok) {
@@ -93,7 +92,7 @@ export class RestLocalBranchRepository
       `/api/workspaces/${this._workspaceId}/branch/${id}`,
       {
         method: 'DELETE',
-      }
+      },
     );
 
     if (!response.ok) {

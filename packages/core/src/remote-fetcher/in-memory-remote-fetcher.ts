@@ -11,9 +11,9 @@ import { InMemoryWorkspace, type Workspace } from '../workspace';
 import { getAllPreviousCommitsHashes } from '../workspace/navigation';
 import { type RemoteFetcher } from './remote-fetcher';
 
-export class InMemoryRemoteFetcher<TState extends Memento>
-  implements RemoteFetcher
-{
+export class InMemoryRemoteFetcher<
+  TState extends Memento,
+> implements RemoteFetcher {
   private _workspace: Workspace<TState>;
 
   private readonly _commandRestorer: CommandRestorer<TState>;
@@ -23,7 +23,7 @@ export class InMemoryRemoteFetcher<TState extends Memento>
   public constructor(
     workspace: Workspace<TState> | undefined = InMemoryWorkspace.makeEmpty(),
     commandRestorer: CommandRestorer<TState>,
-    stateRestorer: StateRestorer<TState>
+    stateRestorer: StateRestorer<TState>,
   ) {
     this._workspace = workspace;
     this._commandRestorer = commandRestorer;
@@ -36,7 +36,7 @@ export class InMemoryRemoteFetcher<TState extends Memento>
 
   public async fetch(
     branchName: string,
-    from: string
+    from: string,
   ): Promise<ReadonlyArray<CommitSnapshot>> {
     if (!this._workspace.hasCommit(from)) {
       return [];
@@ -46,7 +46,7 @@ export class InMemoryRemoteFetcher<TState extends Memento>
     const hashes = getAllPreviousCommitsHashes<TState>(
       this._workspace,
       local.head,
-      (c) => c.hash === from
+      (c) => c.hash === from,
     );
 
     return [...hashes]
@@ -57,16 +57,16 @@ export class InMemoryRemoteFetcher<TState extends Memento>
   public async push(
     commitSnapshots: ReadonlyArray<CommitSnapshot>,
     branchName: string,
-    newHead: string
+    newHead: string,
   ): Promise<void> {
     const commits = commitSnapshots.map((c) =>
-      restoreCommit(c, this._commandRestorer, this._stateRestorer)
+      restoreCommit(c, this._commandRestorer, this._stateRestorer),
     );
 
     this.validatePush(commits, branchName, newHead);
 
     const newBranches = this._workspace.branches.upsertBranch(
-      makeLocalBranch(branchName, newHead)
+      makeLocalBranch(branchName, newHead),
     );
 
     this._workspace = this._workspace
@@ -85,7 +85,7 @@ export class InMemoryRemoteFetcher<TState extends Memento>
   private validatePush(
     commits: ReadonlyArray<Commit<TState>>,
     branchName: string,
-    newHead: string
+    newHead: string,
   ) {
     const withAddition = this._workspace.addCommits(commits);
     const toRoot = getAllPreviousCommitsHashes(withAddition, newHead);

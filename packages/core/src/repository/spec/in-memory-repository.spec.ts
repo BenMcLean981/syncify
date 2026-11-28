@@ -1,13 +1,13 @@
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { type Identifiable } from "../../id";
-import { InMemoryRepository } from "../in-memory-repository";
-import { DelegateObserver } from "../../observer";
-import { ObservableRepository } from "../observable-repository";
+import { type Identifiable } from '../../id';
+import { DelegateObserver } from '../../observer';
+import { InMemoryRepository } from '../in-memory-repository';
+import { ObservableRepository } from '../observable-repository';
 
 type Person = Identifiable & { name: string };
 
-describe("InMemoryRepository", () => {
+describe('InMemoryRepository', () => {
   let repository: ObservableRepository<Person>;
   let person: Person;
 
@@ -26,43 +26,43 @@ describe("InMemoryRepository", () => {
     repository.onUpdate.attach(new DelegateObserver(onUpdate));
     repository.onDelete.attach(new DelegateObserver(onDelete));
 
-    person = { id: 5, name: "Ben" };
+    person = { id: 5, name: 'Ben' };
   });
 
-  describe("contains", () => {
-    it("Returns false for repository does not contain.", async () => {
+  describe('contains', () => {
+    it('Returns false for repository does not contain.', async () => {
       await repository.add(person);
 
       expect(await repository.contains(4)).toBe(false);
     });
 
-    it("Returns true when repository does contain.", async () => {
+    it('Returns true when repository does contain.', async () => {
       await repository.add(person);
 
       expect(await repository.contains(5)).toBe(true);
     });
   });
 
-  describe("get", () => {
-    it("Throws an error for not contains.", async () => {
+  describe('get', () => {
+    it('Throws an error for not contains.', async () => {
       await expect(repository.get(5)).rejects.toThrow();
     });
   });
 
-  describe("add", () => {
-    it("Adds the item to the repository.", async () => {
+  describe('add', () => {
+    it('Adds the item to the repository.', async () => {
       await repository.add(person);
 
       assertEquals(await repository.get(5), person);
     });
 
-    it("Throws an error for already contains.", async () => {
+    it('Throws an error for already contains.', async () => {
       await repository.add(person);
 
       await expect(repository.add(person)).rejects.toThrow();
     });
 
-    it("Notifies the observer.", async () => {
+    it('Notifies the observer.', async () => {
       await repository.add(person);
 
       expect(onAdd).toHaveBeenNthCalledWith(1, person);
@@ -73,25 +73,25 @@ describe("InMemoryRepository", () => {
     });
   });
 
-  describe("update", () => {
+  describe('update', () => {
     let updated: Person;
 
     beforeEach(() => {
-      updated = { ...person, name: person.name + "-update" };
+      updated = { ...person, name: person.name + '-update' };
     });
 
-    it("Throws an error if not in the repository.", async () => {
+    it('Throws an error if not in the repository.', async () => {
       await expect(repository.update(updated)).rejects.toThrow();
     });
 
-    it("Updates the item.", async () => {
+    it('Updates the item.', async () => {
       await repository.add(person);
       await repository.update(updated);
 
       assertEquals(await repository.get(person.id), updated);
     });
 
-    it("Notifies the observer.", async () => {
+    it('Notifies the observer.', async () => {
       await repository.add(person);
       await repository.update(updated);
 
@@ -104,19 +104,19 @@ describe("InMemoryRepository", () => {
     });
   });
 
-  describe("delete", () => {
-    it("Throws an error if not in the repository.", async () => {
+  describe('delete', () => {
+    it('Throws an error if not in the repository.', async () => {
       await expect(repository.delete(5)).rejects.toThrow();
     });
 
-    it("Deletes the item.", async () => {
+    it('Deletes the item.', async () => {
       await repository.add(person);
       await repository.delete(person.id);
 
       expect(await repository.contains(person.id)).toBe(false);
     });
 
-    it("Notifies the observer.", async () => {
+    it('Notifies the observer.', async () => {
       await repository.add(person);
       await repository.delete(person.id);
 
