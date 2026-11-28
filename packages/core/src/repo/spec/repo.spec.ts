@@ -128,6 +128,55 @@ describe('Repo.revert', () => {
   });
 });
 
+describe('Repo.readHistory', () => {
+  it('lists commits newest first with their kind, author, commands and resulting state', async () => {
+    const repo = await Repo.open({ ...makeOptions(), clock: () => 42 });
+    const plusFive = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    await repo.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+
+    const history = await repo.readHistory(branchRef(MAIN));
+
+    expect(
+      history.map(({ kind, author, commands, state }) => ({
+        kind,
+        author,
+        commands,
+        state,
+      })),
+    ).toEqual([
+      {
+        kind: 'change',
+        author: 'laptop',
+        commands: [{ op: 'multiply', n: 2 }],
+        state: { value: 30 },
+      },
+      {
+        kind: 'change',
+        author: 'laptop',
+        commands: [{ op: 'add', n: 5 }],
+        state: { value: 15 },
+      },
+      { kind: 'root', author: null, commands: null, state: { value: 10 } },
+    ]);
+    expect(history[1]).toMatchObject({ hash: plusFive, time: 42 });
+    expect(await repo.readHistory(branchRef(MAIN), 1)).toHaveLength(1);
+  });
+
+  it('marks merges and undos', async () => {
+    const repo = await Repo.open(makeOptions());
+    await repo.createBranch('feature', branchRef(MAIN));
+    const plusFive = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    await repo.commit('feature', [{ op: 'multiply', n: 2 }]);
+    await repo.merge(MAIN, branchRef('feature'), replayTheirs(counterModel));
+    await repo.revert(MAIN, plusFive);
+
+    const kinds = (await repo.readHistory(branchRef(MAIN))).map((e) => e.kind);
+
+    expect(kinds.slice(0, 2)).toEqual(['undo', 'merge']);
+    expect(kinds).toHaveLength(5);
+  });
+});
+
 function makeOptions(initial: CounterState = { value: 10 }) {
   return {
     document: 'doc-1',

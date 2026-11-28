@@ -4,6 +4,7 @@ import type { MergeResult, MergeStrategy } from '../merge/merge-strategy';
 import {
   branchRef,
   MAIN,
+  type HistoryEntry,
   type PendingMerge,
   remoteRef,
   type Repo,
@@ -160,6 +161,12 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       canUndo: this._history.canUndo,
       canRedo: this._history.canRedo,
     });
+  }
+
+  public async readHistory(
+    limit?: number,
+  ): Promise<ReadonlyArray<HistoryEntry<S, C>>> {
+    return this._repo.readHistory(branchRef(this._branch), limit);
   }
 
   public async syncNow(): Promise<void> {
