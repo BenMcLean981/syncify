@@ -32,6 +32,27 @@ test('edits made offline on both sides merge automatically', async ({
   await expect(historyRows(phone).first()).toContainText('Merged both sides');
 });
 
+test('with rebasing, offline edits replay on top and history stays linear', async ({
+  browser,
+}) => {
+  const { laptop, phone } = await openPairAt(browser, 10);
+  await laptop.getByLabel('Rebase instead of merging').check();
+  await expect(value(laptop)).toHaveText('10');
+
+  await setOffline(laptop, true);
+  await apply(laptop, 'Add', 5);
+  await apply(phone, 'Multiply', 2);
+  await expect(status(phone)).toHaveText('Synced');
+  await setOffline(laptop, false);
+
+  await expect(value(laptop)).toHaveText('25');
+  await expect(value(phone)).toHaveText('25');
+  await expect(historyRows(laptop).first()).toContainText('+ 5 · you');
+  await expect(historyRows(laptop).filter({ hasText: 'Merged' })).toHaveCount(
+    0,
+  );
+});
+
 test('a clash can be resolved by hand', async ({ browser }) => {
   const { laptop, phone } = await openPairAt(browser, 10);
   await laptop.getByLabel('When edits clash').selectOption('ask');

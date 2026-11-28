@@ -7,6 +7,7 @@ import {
 } from '@syncify/calculator';
 import {
   firstOf,
+  type Integration,
   keepOurs,
   keepTheirs,
   manual,
@@ -44,6 +45,7 @@ export type OpenCalculator = {
 export async function openCalculator(
   documentId: string,
   actorId: string,
+  integration: Integration,
 ): Promise<OpenCalculator> {
   const remote = new SwitchableRemote(
     new HttpRemote(`/api/docs/${documentId}`),
@@ -63,6 +65,7 @@ export async function openCalculator(
     remote,
     strategy,
     intervalMs: 3_000,
+    integration,
   });
 
   return {
