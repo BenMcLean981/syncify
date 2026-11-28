@@ -55,7 +55,9 @@ function registerBranchRoutes(fastify: FastifyInstance): void {
     async (request, reply) => {
       const storageSystem = new DiskStorageSystem(request.params.id);
 
-      if (!(await storageSystem.localBranches.contains(request.params.branchId))) {
+      if (
+        !(await storageSystem.localBranches.contains(request.params.branchId))
+      ) {
         return reply.code(404).send();
       }
 

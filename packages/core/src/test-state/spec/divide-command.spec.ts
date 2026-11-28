@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { DivideCommand } from '../divide-command';
 import { TestState } from '../test-state';
 

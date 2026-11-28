@@ -1,10 +1,11 @@
-import { ID, Identifiable, Repository, Snapshot } from '@syncify/core';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export class DiskSnapshotRepository<TSnapshot extends Snapshot & Identifiable>
-  implements Repository<TSnapshot>
-{
+import { ID, Identifiable, Repository, Snapshot } from '@syncify/core';
+
+export class DiskSnapshotRepository<
+  TSnapshot extends Snapshot & Identifiable,
+> implements Repository<TSnapshot> {
   private readonly _rootPath: string;
 
   public constructor(rootPath: string) {
@@ -46,7 +47,7 @@ export class DiskSnapshotRepository<TSnapshot extends Snapshot & Identifiable>
     await fs.promises.writeFile(
       this.getPathName(item.id),
       JSON.stringify(item),
-      'utf8'
+      'utf8',
     );
   }
 
@@ -58,7 +59,7 @@ export class DiskSnapshotRepository<TSnapshot extends Snapshot & Identifiable>
     await fs.promises.writeFile(
       this.getPathName(item.id),
       JSON.stringify(item),
-      'utf8'
+      'utf8',
     );
   }
 

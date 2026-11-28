@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { MAIN_BRANCH } from '../../branches';
 import { SetCommand, TestState } from '../../test-state';
 import { haveSameItems } from '../../utils';
@@ -40,7 +41,7 @@ describe('getAllPreviousCommits', () => {
     const actual = getAllPreviousCommitsHashes(
       ws,
       hash,
-      (c) => c.hash === c2.hash
+      (c) => c.hash === c2.hash,
     );
     const expected = new Set([head.hash, c1.hash]);
 
@@ -54,7 +55,7 @@ describe('getAllPreviousCommits', () => {
     const actual = getAllPreviousCommitsHashes(
       ws,
       hash,
-      (c) => c.hash === head.hash
+      (c) => c.hash === head.hash,
     );
     const expected = new Set([]);
 

@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { SetCommand } from "../set-command";
-import { TestState } from "../test-state";
+import { describe, expect, it } from 'vitest';
 
-describe("SetCommand", () => {
-  describe("apply", () => {
-    it("Sets the test state to a value.", () => {
+import { SetCommand } from '../set-command';
+import { TestState } from '../test-state';
+
+describe('SetCommand', () => {
+  describe('apply', () => {
+    it('Sets the test state to a value.', () => {
       const command = new SetCommand(2);
 
       const actual = command.apply();
@@ -14,8 +15,8 @@ describe("SetCommand", () => {
     });
   });
 
-  describe("Memento", () => {
-    it("Gets and restores from a snapshot.", () => {
+  describe('Memento', () => {
+    it('Gets and restores from a snapshot.', () => {
       const command = new SetCommand(2);
 
       const snapshot = command.getSnapshot();
