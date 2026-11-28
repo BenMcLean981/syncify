@@ -1,7 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Hash, RefName, RefStore } from '@syncify/core';
+import {
+  SerialQueue,
+  type Hash,
+  type RefName,
+  type RefStore,
+} from '@syncify/core';
 
 /**
  * Refs in `<directory>/refs.json`, replaced atomically (write, then rename)
@@ -10,7 +15,7 @@ import type { Hash, RefName, RefStore } from '@syncify/core';
 export class DiskRefStore implements RefStore {
   private readonly _file: string;
 
-  private _queue: Promise<unknown> = Promise.resolve();
+  private readonly _queue = new SerialQueue();
 
   public constructor(directory: string) {
     this._file = path.join(directory, 'refs.json');
@@ -31,7 +36,7 @@ export class DiskRefStore implements RefStore {
     expected: Hash | undefined,
     next: Hash | undefined,
   ): Promise<boolean> {
-    return this.runExclusively(async () => {
+    return this._queue.run(async () => {
       const refs = await this.readRefs();
 
       if (refs[name] !== expected) {
@@ -65,12 +70,5 @@ export class DiskRefStore implements RefStore {
     await fs.mkdir(path.dirname(this._file), { recursive: true });
     await fs.writeFile(temporary, JSON.stringify(refs, null, 2));
     await fs.rename(temporary, this._file);
-  }
-
-  private runExclusively<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this._queue.then(operation);
-    this._queue = result.catch(() => undefined);
-
-    return result;
   }
 }

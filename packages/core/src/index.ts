@@ -16,3 +16,4 @@ export * from './storage/stores';
 export * from './sync/open-synced-document';
 export * from './sync/sync-engine';
 export * from './sync/synced-document';
+export * from './concurrency/serial-queue';

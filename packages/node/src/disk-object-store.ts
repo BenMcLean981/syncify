@@ -1,13 +1,18 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Commit, Hash, ObjectStore } from '@syncify/core';
+import {
+  SerialQueue,
+  type Commit,
+  type Hash,
+  type ObjectStore,
+} from '@syncify/core';
 
 /** Commits appended, one JSON line each, to `<directory>/commits.jsonl`. */
 export class DiskObjectStore implements ObjectStore {
   private readonly _file: string;
 
-  private _queue: Promise<unknown> = Promise.resolve();
+  private readonly _queue = new SerialQueue();
 
   private _saved: Set<Hash> | undefined;
 
@@ -16,11 +21,11 @@ export class DiskObjectStore implements ObjectStore {
   }
 
   public async loadAll(): Promise<ReadonlyArray<Commit>> {
-    return this.runExclusively(() => this.readCommits());
+    return this._queue.run(() => this.readCommits());
   }
 
   public async save(commits: ReadonlyArray<Commit>): Promise<void> {
-    await this.runExclusively(async () => {
+    await this._queue.run(async () => {
       const saved = await this.readSavedHashes();
       const fresh = commits.filter((c) => !saved.has(c.hash));
 
@@ -50,13 +55,6 @@ export class DiskObjectStore implements ObjectStore {
       .split('\n')
       .filter((line) => line.length > 0)
       .map((line) => JSON.parse(line) as Commit);
-  }
-
-  private runExclusively<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this._queue.then(operation);
-    this._queue = result.catch(() => undefined);
-
-    return result;
   }
 }
 
