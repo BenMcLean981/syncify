@@ -1,27 +1,24 @@
 {
-  "name": "kitchen-sink",
+  "name": "syncify",
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "clean": "turbo run clean",
-    "dev": "turbo run dev",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "lint": "turbo run lint",
-    "test": "turbo run test",
     "check-types": "turbo run check-types",
-    "ok": "yarn check-types && yarn lint && yarn test"
+    "lint": "turbo run lint",
+    "format": "turbo run format",
+    "format:check": "turbo run format:check",
+    "test": "turbo run test",
+    "ok": "pnpm check-types && pnpm lint && pnpm format:check && pnpm test"
   },
   "devDependencies": {
-    "prettier": "^3.4.2",
-    "turbo": "^2.4.0"
+    "turbo": "catalog:"
   },
+  "description": "Git-like version control and sync for arbitrary data structures.",
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.13.1",
   "engines": {
-    "node": ">=18"
-  },
-  "packageManager": "yarn@1.22.22",
-  "workspaces": [
-    "apps/*",
-    "packages/*",
-    "configs/*"
-  ]
+    "node": ">=22"
+  }
 }

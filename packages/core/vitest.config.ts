@@ -1,9 +1,11 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [],
   test: {
-    exclude: ['dist'],
-    environment: 'jsdom',
+    globals: true,
+    coverage: {
+      provider: 'v8',
+    },
+    environment: 'node',
   },
 });
