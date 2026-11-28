@@ -20,6 +20,7 @@ describe('SyncEngine.apply', () => {
     doc.apply({ op: 'add', n: 5 });
 
     expect(doc.snapshot.state).toEqual({ value: 15 });
+    expect(doc.snapshot.sync.pendingCommits).toBe(1);
     expect(listener).toHaveBeenCalled();
 
     await doc.waitUntilSaved();
