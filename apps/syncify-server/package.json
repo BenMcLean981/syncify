@@ -15,15 +15,15 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@fastify/swagger": "catalog:",
-    "@fastify/swagger-ui": "catalog:",
     "@syncify/core": "workspace:*",
+    "@syncify/http": "workspace:*",
     "@syncify/node": "workspace:*",
     "env-paths": "^3.0.0",
     "fastify": "catalog:",
     "pino-pretty": "catalog:"
   },
   "devDependencies": {
+    "@syncify/calculator": "workspace:*",
     "@syncify/oxfmt-config": "workspace:*",
     "@syncify/oxlint-config": "workspace:*",
     "@syncify/typescript-config": "workspace:*",
