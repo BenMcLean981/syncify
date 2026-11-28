@@ -11,6 +11,12 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
+    },
+    "./testing": {
+      "development": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.mjs",
+      "require": "./dist/testing/index.js"
     }
   },
   "scripts": {
@@ -23,6 +29,9 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
+  "dependencies": {
+    "@noble/hashes": "^2.4.0"
+  },
   "devDependencies": {
     "@syncify/oxfmt-config": "workspace:*",
     "@syncify/oxlint-config": "workspace:*",
@@ -34,9 +43,14 @@
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
+  "peerDependencies": {
+    "vitest": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "vitest": {
+      "optional": true
+    }
+  },
   "type": "module",
-  "sideEffects": false,
-  "dependencies": {
-    "@noble/hashes": "^2.4.0"
-  }
+  "sideEffects": false
 }
