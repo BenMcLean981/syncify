@@ -116,13 +116,14 @@ export class Repo<S, C> {
   public async commit(
     branch: string,
     commands: ReadonlyArray<C>,
+    reverts?: Hash,
   ): Promise<Hash> {
     const ref = branchRef(branch);
     const head = await this.readRequiredHead(ref);
     const commit = createCommit({
       parents: [head],
       delta: this.encodeDelta({ commands }),
-      meta: this.makeMeta(),
+      meta: { ...this.makeMeta(), reverts },
     });
 
     await this.addCommits([commit]);
@@ -361,6 +362,52 @@ export class Repo<S, C> {
     const { author, clock = Date.now } = this._options;
 
     return { author, time: clock() };
+  }
+
+  /**
+   * Undoes `target` by committing its inverse on top of `branch`, so commits
+   * made since are kept. Requires the model to implement invert.
+   */
+  public async revert(branch: string, target: Hash): Promise<Hash> {
+    return this.commit(branch, this.invertCommit(target), target);
+  }
+
+  /** Redoes `target` by committing its commands again on top of `branch`. */
+  public async reapply(branch: string, target: Hash): Promise<Hash> {
+    const { delta } = this._graph.get(target);
+
+    if (delta.type !== 'commands') {
+      throw new Error(`Commit "${target}" has no commands to re-apply.`);
+    }
+
+    const commands = delta.commands.map((j) =>
+      this._options.codec.decodeCommand(j),
+    );
+
+    return this.commit(branch, commands);
+  }
+
+  /** Commands that undo `target`'s commands, in the order to apply them. */
+  private invertCommit(target: Hash): ReadonlyArray<C> {
+    const { model, codec } = this._options;
+    const commit = this._graph.get(target);
+
+    if (!model.invert || commit.delta.type !== 'commands') {
+      throw new Error(`Commit "${target}" cannot be inverted.`);
+    }
+
+    const invert = model.invert.bind(model);
+    let state = this._resolver.resolveState(commit.parents[0]);
+    const inverses: Array<C> = [];
+
+    for (const command of commit.delta.commands.map((j) =>
+      codec.decodeCommand(j),
+    )) {
+      inverses.unshift(invert(state, command));
+      state = model.apply(state, command);
+    }
+
+    return inverses;
   }
 
   private async readRequiredHead(ref: RefName): Promise<Hash> {
