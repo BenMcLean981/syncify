@@ -1,3 +1,4 @@
+import type { Integration } from '@syncify/core';
 import { useEffect, useState } from 'react';
 
 import { CalculatorScreen } from './components/calculator-screen';
@@ -7,12 +8,14 @@ import { type OpenCalculator, openCalculator } from './open-calculator';
 export function App() {
   const [opened, setOpened] = useState<OpenCalculator | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [integration, setIntegration] = useState<Integration>(readIntegration);
 
   useEffect(() => {
     let closed = false;
     const pending = openCalculator(
       readOrCreateDocumentId(),
       readOrCreateActorId(),
+      integration,
     );
 
     pending
@@ -25,7 +28,7 @@ export function App() {
       closed = true;
       void pending.then(({ document }) => document.close());
     };
-  }, []);
+  }, [integration]);
 
   if (error) {
     return (
@@ -37,5 +40,36 @@ export function App() {
     return <p className='p-8 text-neutral-400'>Opening…</p>;
   }
 
-  return <CalculatorScreen calculator={opened} />;
+  return (
+    <CalculatorScreen
+      calculator={opened}
+      integration={integration}
+      onIntegrationChange={(next) => {
+        writeIntegration(next);
+        setOpened(null);
+        setIntegration(next);
+      }}
+    />
+  );
+}
+
+const INTEGRATION_KEY = 'syncify-integration';
+
+/** Per-tab preference; falls back to merging when storage is unavailable. */
+function readIntegration(): Integration {
+  try {
+    return sessionStorage.getItem(INTEGRATION_KEY) === 'rebase'
+      ? 'rebase'
+      : 'merge';
+  } catch {
+    return 'merge';
+  }
+}
+
+function writeIntegration(integration: Integration): void {
+  try {
+    sessionStorage.setItem(INTEGRATION_KEY, integration);
+  } catch {
+    // The choice then lasts only until the tab reloads.
+  }
 }

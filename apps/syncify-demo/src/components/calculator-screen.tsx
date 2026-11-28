@@ -1,5 +1,5 @@
 import type { CalculatorCommand, CalculatorState } from '@syncify/calculator';
-import type { HistoryEntry } from '@syncify/core';
+import type { HistoryEntry, Integration } from '@syncify/core';
 import { useSyncedDocument } from '@syncify/react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -15,6 +15,8 @@ import { HistoryPanel } from './history-panel';
 
 export type CalculatorScreenProps = {
   readonly calculator: OpenCalculator;
+  readonly integration: Integration;
+  readonly onIntegrationChange: (integration: Integration) => void;
 };
 
 export function CalculatorScreen(props: CalculatorScreenProps) {
@@ -114,6 +116,16 @@ export function CalculatorScreen(props: CalculatorScreenProps) {
               </option>
             ))}
           </select>
+        </label>
+        <label className='flex items-center gap-2'>
+          <input
+            type='checkbox'
+            checked={props.integration === 'rebase'}
+            onChange={(e) =>
+              props.onIntegrationChange(e.target.checked ? 'rebase' : 'merge')
+            }
+          />
+          Rebase instead of merging
         </label>
         <button
           type='button'
