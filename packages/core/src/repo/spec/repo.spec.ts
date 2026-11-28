@@ -129,6 +129,54 @@ describe('Repo.revert', () => {
   });
 });
 
+describe('Repo.revert for a model without invert', () => {
+  it('replays the commits after the target without it, storing the result', async () => {
+    const repo = await Repo.open({
+      ...makeOptions(),
+      model: { apply: counterModel.apply },
+    });
+    const plusFive = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    await repo.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+
+    await repo.revert(MAIN, plusFive);
+
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 20 });
+    expect((await repo.readHistory(branchRef(MAIN), 1))[0].kind).toBe('undo');
+  });
+
+  it('undoes several changes in a row', async () => {
+    const repo = await Repo.open({
+      ...makeOptions(),
+      model: { apply: counterModel.apply },
+    });
+    const plusFive = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    const timesTwo = await repo.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+
+    await repo.revert(MAIN, timesTwo);
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 15 });
+
+    await repo.revert(MAIN, plusFive);
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 10 });
+  });
+
+  it('refuses to undo a change made before a merge', async () => {
+    const repo = await Repo.open({
+      ...makeOptions(),
+      model: { apply: counterModel.apply },
+    });
+    await repo.createBranch('feature', branchRef(MAIN));
+    const plusFive = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    await repo.commit('feature', [{ op: 'multiply', n: 2 }]);
+    await repo.merge(MAIN, branchRef('feature'), replayTheirs(counterModel));
+    const head = await repo.readHead(branchRef(MAIN));
+
+    await expect(repo.revert(MAIN, plusFive)).rejects.toThrow(
+      'This change was made before a merge, so it cannot be undone.',
+    );
+    expect(await repo.readHead(branchRef(MAIN))).toBe(head);
+  });
+});
+
 describe('Repo.readHistory', () => {
   it('lists commits newest first with their kind, author, commands and resulting state', async () => {
     const repo = await Repo.open({ ...makeOptions(), clock: () => 42 });
