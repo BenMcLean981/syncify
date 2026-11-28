@@ -105,6 +105,30 @@ test('changes made offline survive a reload and sync later', async ({
   await expect(value(phone)).toHaveText('12');
 });
 
+test('tells a failing server apart from being offline', async ({ browser }) => {
+  const laptop = await openTab(browser, `/#${uniqueDocument()}`);
+
+  await laptop.route('**/api/docs/**', (route) =>
+    route.fulfill({ status: 500, json: { error: 'The disk is full.' } }),
+  );
+  await apply(laptop, 'Add', 1);
+  await expect(status(laptop)).toHaveText('Server error');
+  await expect(
+    laptop.getByText('The server answered 500: The disk is full.'),
+  ).toBeVisible();
+
+  await laptop.unroute('**/api/docs/**');
+  await laptop.route('**/api/docs/**', (route) =>
+    route.abort('internetdisconnected'),
+  );
+  await laptop.getByRole('button', { name: 'Sync now' }).click();
+  await expect(status(laptop)).toHaveText('Offline · 1 waiting');
+
+  await laptop.unroute('**/api/docs/**');
+  await laptop.getByRole('button', { name: 'Sync now' }).click();
+  await expect(status(laptop)).toHaveText('Synced');
+});
+
 /** Two tabs on a fresh document whose value is already `start` on both. */
 async function openPairAt(browser: Browser, start: number) {
   const url = `/#${uniqueDocument()}`;

@@ -26,6 +26,10 @@ export function describeSyncStatus(
     return { label: joinParts('Offline', waiting), tone: 'warning' };
   }
 
+  if (sync.lastError?.kind === 'server') {
+    return { label: 'Server error', tone: 'critical' };
+  }
+
   if (sync.activity === 'syncing') {
     return { label: 'Syncing…', tone: 'busy' };
   }
