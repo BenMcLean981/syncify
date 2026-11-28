@@ -1,0 +1,207 @@
+import type { MergeStrategy } from '../merge/merge-strategy';
+import { branchRef, MAIN, remoteRef, type Repo } from '../repo/repo';
+import type {
+  DocumentSnapshot,
+  SyncedDocument,
+  SyncStatus,
+} from './synced-document';
+
+export type SyncEngineOptions<S, C> = {
+  readonly repo: Repo<S, C>;
+  readonly strategy: MergeStrategy<S, C>;
+  /** Defaults to "main". */
+  readonly branch?: string;
+  /** Defaults to "origin". */
+  readonly remote?: string;
+  /** Sync this long after the last local edit. Defaults to 500 ms. */
+  readonly debounceMs?: number;
+  /** Sync at least this often. Defaults to 30 s. */
+  readonly intervalMs?: number;
+  /** Defaults to Date.now. */
+  readonly clock?: () => number;
+};
+
+/**
+ * Keeps one branch of a Repo in sync with a remote. Network calls run
+ * outside the local queue; only operations that move local refs (commit,
+ * merge, fast-forward) are serialized, so an edit never waits on a request.
+ */
+export class SyncEngine<S, C> implements SyncedDocument<S, C> {
+  private readonly _repo: Repo<S, C>;
+
+  private readonly _branch: string;
+
+  private readonly _remote: string;
+
+  private readonly _strategy: MergeStrategy<S, C>;
+
+  private readonly _clock: () => number;
+
+  private readonly _listeners = new Set<() => void>();
+
+  private _snapshot: DocumentSnapshot<S, C>;
+
+  private _localQueue: Promise<unknown> = Promise.resolve();
+
+  /** Commands applied locally whose commits are not yet in the repo. */
+  private readonly _unsaved: Array<ReadonlyArray<C>> = [];
+
+  private constructor(options: SyncEngineOptions<S, C>, state: S) {
+    this._repo = options.repo;
+    this._branch = options.branch ?? MAIN;
+    this._remote = options.remote ?? 'origin';
+    this._strategy = options.strategy;
+    this._clock = options.clock ?? Date.now;
+    this._snapshot = makeInitialSnapshot(state);
+  }
+
+  public static async start<S, C>(
+    options: SyncEngineOptions<S, C>,
+  ): Promise<SyncEngine<S, C>> {
+    const branch = options.branch ?? MAIN;
+    const state = await options.repo.readState(branchRef(branch));
+
+    return new SyncEngine(options, state);
+  }
+
+  public get snapshot(): DocumentSnapshot<S, C> {
+    return this._snapshot;
+  }
+
+  public subscribe(listener: () => void): () => void {
+    this._listeners.add(listener);
+
+    return () => this._listeners.delete(listener);
+  }
+
+  public apply(...commands: ReadonlyArray<C>): void {
+    const state = this._repo.applyCommands(this._snapshot.state, commands);
+    this.publish({ ...this._snapshot, state });
+
+    this._unsaved.push(commands);
+    void this.enqueueLocal(async () => {
+      await this._repo.commit(this._branch, commands);
+      this._unsaved.shift();
+    });
+  }
+
+  public undo(): void {
+    throw new Error('Not implemented.');
+  }
+
+  public redo(): void {
+    throw new Error('Not implemented.');
+  }
+
+  public async syncNow(): Promise<void> {
+    await this.waitUntilSaved();
+    await this._repo.fetch(this._remote);
+    await this.enqueueLocal(() => this.integrateRemote());
+    await this._repo.push(this._branch, this._remote);
+    await this.refreshSnapshot({
+      connection: 'online',
+      lastSyncedAt: this._clock(),
+      lastError: null,
+    });
+  }
+
+  public pause(): void {
+    throw new Error('Not implemented.');
+  }
+
+  public resume(): void {
+    throw new Error('Not implemented.');
+  }
+
+  public async waitUntilSaved(): Promise<void> {
+    await this._localQueue;
+  }
+
+  public async close(): Promise<void> {
+    await this.waitUntilSaved();
+    this._listeners.clear();
+  }
+
+  private async integrateRemote(): Promise<void> {
+    const tracking = remoteRef(this._remote, this._branch);
+
+    if ((await this._repo.readHead(tracking)) !== undefined) {
+      await this._repo.merge(this._branch, tracking, this._strategy);
+    }
+  }
+
+  /**
+   * Re-reads state and branch relation from the repo, merging in `sync`.
+   * Runs in the local queue, so the unsaved commands layered on top are
+   * exactly those not yet in the repo.
+   */
+  private refreshSnapshot(sync: Partial<SyncStatus>): Promise<void> {
+    return this.enqueueLocal(async () => {
+      const saved = await this._repo.readState(branchRef(this._branch));
+      const state = this._repo.applyCommands(saved, this._unsaved.flat());
+      const relation = await this.describeRelation();
+
+      this.publish({
+        ...this._snapshot,
+        state,
+        sync: { ...this._snapshot.sync, ...sync, ...relation },
+      });
+    });
+  }
+
+  private async describeRelation(): Promise<
+    Pick<SyncStatus, 'relation' | 'pendingCommits'>
+  > {
+    const tracking = remoteRef(this._remote, this._branch);
+
+    if ((await this._repo.readHead(tracking)) === undefined) {
+      return { relation: 'unknown', pendingCommits: 0 };
+    }
+
+    const relation = await this._repo.compare(
+      branchRef(this._branch),
+      tracking,
+    );
+
+    switch (relation.kind) {
+      case 'equal':
+        return { relation: 'up-to-date', pendingCommits: 0 };
+      case 'ahead':
+        return { relation: 'ahead', pendingCommits: relation.ahead };
+      case 'behind':
+        return { relation: 'behind', pendingCommits: 0 };
+      case 'diverged':
+        return { relation: 'diverged', pendingCommits: relation.ahead };
+    }
+  }
+
+  private publish(snapshot: DocumentSnapshot<S, C>): void {
+    this._snapshot = snapshot;
+    this._listeners.forEach((listener) => listener());
+  }
+
+  /** Runs `operation` after every earlier local operation has finished. */
+  private enqueueLocal<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this._localQueue.then(operation);
+    this._localQueue = result.catch(() => undefined);
+
+    return result;
+  }
+}
+
+function makeInitialSnapshot<S, C>(state: S): DocumentSnapshot<S, C> {
+  return {
+    state,
+    canUndo: false,
+    canRedo: false,
+    conflict: null,
+    sync: {
+      connection: 'unknown',
+      activity: 'idle',
+      relation: 'unknown',
+      pendingCommits: 0,
+      lastSyncedAt: null,
+      lastError: null,
+    },
+  };
+}

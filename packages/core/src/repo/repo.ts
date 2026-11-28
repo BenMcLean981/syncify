@@ -95,6 +95,11 @@ export class Repo<S, C> {
     return this._resolver.resolveState(await this.readRequiredHead(ref));
   }
 
+  /** Pure: what `state` becomes after `commands`. Used for instant local updates. */
+  public applyCommands(state: S, commands: ReadonlyArray<C>): S {
+    return commands.reduce((s, c) => this._options.model.apply(s, c), state);
+  }
+
   public async commit(
     branch: string,
     commands: ReadonlyArray<C>,
