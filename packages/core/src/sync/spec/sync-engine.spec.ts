@@ -56,6 +56,26 @@ describe('SyncEngine.syncNow', () => {
   });
 });
 
+describe('SyncEngine activity', () => {
+  it('reports syncing while a cycle is in flight, then idle', async () => {
+    const remote = new PushPausingRemote(await openHost());
+    const doc = await SyncEngine.start({
+      repo: await openRepo('laptop', remote),
+      strategy: manual(),
+    });
+    doc.apply({ op: 'add', n: 1 });
+
+    const sync = doc.syncNow();
+    await remote.pushStarted;
+    expect(doc.snapshot.sync.activity).toBe('syncing');
+
+    remote.finishPush();
+    await sync;
+    expect(doc.snapshot.sync.activity).toBe('idle');
+    await doc.close();
+  });
+});
+
 describe('SyncEngine with edits during a sync', () => {
   it('keeps an edit visible while its save is still in flight', async () => {
     const remote = new PushPausingRemote(await openHost());
