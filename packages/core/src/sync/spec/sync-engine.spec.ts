@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { manual } from '../../merge/strategies';
+import { manual, replayTheirs } from '../../merge/strategies';
 import type { Remote } from '../../remote/remote';
 import { RemoteHost } from '../../remote/remote-host';
+import { SwitchableRemote } from '../../remote/switchable-remote';
 import { branchRef, MAIN, remoteRef, Repo } from '../../repo/repo';
 import { MemoryObjectStore } from '../../storage/memory-object-store';
 import { MemoryRefStore } from '../../storage/memory-ref-store';
@@ -77,6 +78,90 @@ describe('SyncEngine with edits during a sync', () => {
     await doc.close();
   });
 });
+
+describe('SyncEngine when another replica pushes first', () => {
+  it('fetches, merges and pushes again after a rejected push', async () => {
+    const host = await openHost();
+    const phone = await openRepo('phone', host);
+    const remote = new BeforeFirstPushRemote(host, async () => {
+      await phone.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+      await phone.push(MAIN, 'origin');
+    });
+    const doc = await SyncEngine.start({
+      repo: await openRepo('laptop', remote),
+      strategy: replayTheirs(counterModel),
+    });
+
+    doc.apply({ op: 'add', n: 5 });
+    await doc.syncNow();
+
+    expect(doc.snapshot.state).toEqual({ value: 30 });
+    expect(doc.snapshot.sync.relation).toBe('up-to-date');
+    await phone.fetch('origin');
+    expect(await phone.readState(remoteRef('origin', MAIN))).toEqual({
+      value: 30,
+    });
+    await doc.close();
+  });
+});
+
+describe('SyncEngine while offline', () => {
+  it('keeps editing, reports what is waiting, and catches up when back online', async () => {
+    const remote = new SwitchableRemote(await openHost());
+    remote.setOnline(false);
+    const doc = await SyncEngine.start({
+      repo: await openRepo('laptop', remote),
+      strategy: manual(),
+    });
+
+    doc.apply({ op: 'add', n: 1 });
+    doc.apply({ op: 'add', n: 1 });
+    await doc.syncNow();
+
+    expect(doc.snapshot.state).toEqual({ value: 12 });
+    expect(doc.snapshot.sync).toMatchObject({
+      connection: 'offline',
+      relation: 'ahead',
+      pendingCommits: 2,
+      lastError: 'The network is unavailable.',
+    });
+
+    remote.setOnline(true);
+    await doc.syncNow();
+
+    expect(doc.snapshot.sync).toMatchObject({
+      connection: 'online',
+      relation: 'up-to-date',
+      pendingCommits: 0,
+      lastError: null,
+    });
+    await doc.close();
+  });
+});
+
+/** Runs `beforePush` once, just before the first push goes through. */
+class BeforeFirstPushRemote implements Remote {
+  private _pending: (() => Promise<void>) | undefined;
+
+  public constructor(
+    private readonly _inner: Remote,
+    beforePush: () => Promise<void>,
+  ) {
+    this._pending = beforePush;
+  }
+
+  public listRefs: Remote['listRefs'] = () => this._inner.listRefs();
+
+  public fetch: Remote['fetch'] = (want, have) => this._inner.fetch(want, have);
+
+  public push: Remote['push'] = async (commits, updates) => {
+    const hook = this._pending;
+    this._pending = undefined;
+    await hook?.();
+
+    return this._inner.push(commits, updates);
+  };
+}
 
 /** Pauses inside push until finishPush, to stage an edit during a push. */
 class PushPausingRemote implements Remote {
