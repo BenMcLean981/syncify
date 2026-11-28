@@ -1,7 +1,14 @@
 import type { Hash } from '../commit/commit';
-import type { MergeStrategy } from '../merge/merge-strategy';
-import { branchRef, MAIN, remoteRef, type Repo } from '../repo/repo';
+import type { MergeResult, MergeStrategy } from '../merge/merge-strategy';
+import {
+  branchRef,
+  MAIN,
+  type PendingMerge,
+  remoteRef,
+  type Repo,
+} from '../repo/repo';
 import type {
+  Conflict,
   DocumentSnapshot,
   SyncedDocument,
   SyncStatus,
@@ -46,6 +53,9 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   private _snapshot: DocumentSnapshot<S, C>;
 
   private _localQueue: Promise<unknown> = Promise.resolve();
+
+  /** A merge the strategy deferred, waiting for a person. */
+  private _pending: PendingMerge<S, C> | null = null;
 
   /** Commands applied locally whose commits are not yet in the repo. */
   private readonly _unsaved: Array<ReadonlyArray<C>> = [];
@@ -113,7 +123,11 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
     for (let attempt = 0; attempt < MAX_PUSH_ATTEMPTS; attempt++) {
       await this._repo.fetch(this._remote);
-      await this.enqueueLocal(() => this.integrateRemote());
+      const integrated = await this.enqueueLocal(() => this.integrateRemote());
+
+      if (integrated === 'conflict') {
+        break;
+      }
 
       const pushed = await this._repo.push(this._branch, this._remote);
 
@@ -146,12 +160,51 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     this._listeners.clear();
   }
 
-  private async integrateRemote(): Promise<void> {
+  /** Merges the remote branch in; reports whether a person is needed. */
+  private async integrateRemote(): Promise<'integrated' | 'conflict'> {
     const tracking = remoteRef(this._remote, this._branch);
 
-    if ((await this._repo.readHead(tracking)) !== undefined) {
-      await this._repo.merge(this._branch, tracking, this._strategy);
+    if ((await this._repo.readHead(tracking)) === undefined) {
+      return 'integrated';
     }
+
+    const outcome = await this._repo.merge(
+      this._branch,
+      tracking,
+      this._strategy,
+    );
+    this._pending = outcome.type === 'deferred' ? outcome.pending : null;
+
+    return this._pending ? 'conflict' : 'integrated';
+  }
+
+  private async resolveConflict(
+    pending: PendingMerge<S, C>,
+    result: MergeResult<S, C>,
+  ): Promise<void> {
+    await this.enqueueLocal(async () => {
+      await this._repo.completeMerge(pending, result);
+      this._pending = null;
+    });
+    await this.refreshSnapshot({});
+  }
+
+  private describeConflict(): Conflict<S, C> | null {
+    const pending = this._pending;
+
+    if (pending === null) {
+      return null;
+    }
+
+    const { base, ours, theirs, reason } = pending;
+
+    return {
+      base,
+      ours,
+      theirs,
+      reason,
+      resolve: (result) => this.resolveConflict(pending, result),
+    };
   }
 
   /**
@@ -168,6 +221,7 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       this.publish({
         ...this._snapshot,
         state,
+        conflict: this.describeConflict(),
         sync: { ...this._snapshot.sync, ...sync, ...relation },
       });
     });
