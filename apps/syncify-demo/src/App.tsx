@@ -1,4 +1,4 @@
-'use client';
+
 
 import {
   BranchSynchronizerImp,
@@ -9,9 +9,9 @@ import {
   StorageServiceBasedRemoteFetcher,
   TestState,
 } from '@syncify/core';
-import { useBranchSynchronizedWorkspace } from '@syncify/react/index';
-import { SynchronizedWorkspaceView } from '../components/synchronized-workspace-view';
-import { RestStorageService } from '../utils/rest-storage-service';
+import { useBranchSynchronizedWorkspace } from '@syncify/react';
+import { SynchronizedWorkspaceView } from './components/synchronized-workspace-view';
+import { RestStorageService } from './utils/rest-storage-service';
 
 const id = generateUUID();
 const storageService = new RestStorageService(id);
@@ -26,7 +26,7 @@ const branchSynchronizer = new BranchSynchronizerImp(
   restoreTestState
 );
 
-export default function Home() {
+export function App() {
   const synchronizedWorkspace = useBranchSynchronizedWorkspace(
     branchSynchronizer,
     InMemoryWorkspace.makeNew(new TestState(0)),

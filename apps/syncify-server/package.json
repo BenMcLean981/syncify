@@ -1,0 +1,39 @@
+{
+  "name": "@syncify/syncify-server",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "prebuild": "pnpm check-types",
+    "build": "tsdown",
+    "start": "node dist/index.mjs",
+    "check-types": "tsc --noEmit",
+    "lint": "oxlint",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@fastify/swagger": "catalog:",
+    "@fastify/swagger-ui": "catalog:",
+    "@syncify/core": "workspace:*",
+    "@syncify/node": "workspace:*",
+    "env-paths": "^3.0.0",
+    "fastify": "catalog:",
+    "pino-pretty": "catalog:"
+  },
+  "devDependencies": {
+    "@syncify/oxfmt-config": "workspace:*",
+    "@syncify/oxlint-config": "workspace:*",
+    "@syncify/typescript-config": "workspace:*",
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "tsdown": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "type": "module"
+}
