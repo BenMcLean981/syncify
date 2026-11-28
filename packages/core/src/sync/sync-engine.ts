@@ -1,3 +1,4 @@
+import type { Hash } from '../commit/commit';
 import type { MergeStrategy } from '../merge/merge-strategy';
 import { branchRef, MAIN, remoteRef, type Repo } from '../repo/repo';
 import type {
@@ -5,6 +6,9 @@ import type {
   SyncedDocument,
   SyncStatus,
 } from './synced-document';
+
+/** A cycle gives up after this many rejected pushes and backs off. */
+const MAX_PUSH_ATTEMPTS = 5;
 
 export type SyncEngineOptions<S, C> = {
   readonly repo: Repo<S, C>;
@@ -94,10 +98,30 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   }
 
   public async syncNow(): Promise<void> {
+    try {
+      await this.runCycle();
+    } catch (error) {
+      await this.refreshSnapshot({
+        connection: 'offline',
+        lastError: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async runCycle(): Promise<void> {
     await this.waitUntilSaved();
-    await this._repo.fetch(this._remote);
-    await this.enqueueLocal(() => this.integrateRemote());
-    await this._repo.push(this._branch, this._remote);
+
+    for (let attempt = 0; attempt < MAX_PUSH_ATTEMPTS; attempt++) {
+      await this._repo.fetch(this._remote);
+      await this.enqueueLocal(() => this.integrateRemote());
+
+      const pushed = await this._repo.push(this._branch, this._remote);
+
+      if (pushed.type !== 'rejected') {
+        break;
+      }
+    }
+
     await this.refreshSnapshot({
       connection: 'online',
       lastSyncedAt: this._clock(),
@@ -154,13 +178,11 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   > {
     const tracking = remoteRef(this._remote, this._branch);
 
-    if ((await this._repo.readHead(tracking)) === undefined) {
-      return { relation: 'unknown', pendingCommits: 0 };
-    }
-
-    const relation = await this._repo.compare(
-      branchRef(this._branch),
-      tracking,
+    const ours = await this._repo.readHead(branchRef(this._branch));
+    const theirs = await this._repo.readHead(tracking);
+    const relation = this._repo.compareCommits(
+      ours as Hash,
+      theirs ?? this._repo.rootHash,
     );
 
     switch (relation.kind) {
