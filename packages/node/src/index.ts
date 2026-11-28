@@ -1,1 +1,1 @@
-export * from './disk-snapshot-repository';
+export {};
