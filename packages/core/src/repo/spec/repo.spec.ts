@@ -5,6 +5,7 @@ import { manual, replayTheirs } from '../../merge/strategies';
 import { MemoryObjectStore } from '../../storage/memory-object-store';
 import { MemoryRefStore } from '../../storage/memory-ref-store';
 import {
+  type CounterCommand,
   counterCodec,
   counterModel,
   type CounterState,
@@ -174,6 +175,67 @@ describe('Repo.readHistory', () => {
 
     expect(kinds.slice(0, 2)).toEqual(['undo', 'merge']);
     expect(kinds).toHaveLength(5);
+  });
+});
+
+describe('Repo.rebase', () => {
+  it('replays our commits on top of theirs as new commits, keeping history linear', async () => {
+    const repo = await Repo.open(makeOptions());
+    await repo.createBranch('feature', branchRef(MAIN));
+    const plusFive = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    const theirHead = await repo.commit('feature', [{ op: 'multiply', n: 2 }]);
+
+    const outcome = await repo.rebase(MAIN, branchRef('feature'));
+
+    if (outcome.type !== 'rebased')
+      throw new Error(`Expected a rebase, got ${outcome.type}.`);
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 25 });
+    expect(await repo.compare(branchRef(MAIN), branchRef('feature'))).toEqual({
+      kind: 'ahead',
+      ahead: 1,
+    });
+    const [replayed] = await repo.readHistory(branchRef(MAIN), 1);
+    expect(replayed).toMatchObject({
+      kind: 'change',
+      author: 'laptop',
+      parents: [theirHead],
+    });
+    expect(outcome.replaced.get(plusFive)).toBe(replayed.hash);
+  });
+
+  it('is not possible when our commits include a merge', async () => {
+    const repo = await Repo.open(makeOptions());
+    await repo.createBranch('feature', branchRef(MAIN));
+    await repo.createBranch('side', branchRef(MAIN));
+    await repo.commit('side', [{ op: 'add', n: 1 }]);
+    await repo.commit(MAIN, [{ op: 'add', n: 2 }]);
+    await repo.merge(MAIN, branchRef('side'), replayTheirs(counterModel));
+    await repo.commit('feature', [{ op: 'multiply', n: 2 }]);
+    const before = await repo.readHead(branchRef(MAIN));
+
+    const outcome = await repo.rebase(MAIN, branchRef('feature'));
+
+    expect(outcome).toMatchObject({ type: 'not-possible' });
+    expect(await repo.readHead(branchRef(MAIN))).toBe(before);
+  });
+
+  it('is not possible when one of our commands fails on their state', async () => {
+    const capped = {
+      apply(state: CounterState, command: CounterCommand): CounterState {
+        const next = counterModel.apply(state, command);
+        if (next.value > 25) throw new Error('Value is capped at 25.');
+        return next;
+      },
+    };
+    const repo = await Repo.open({ ...makeOptions(), model: capped });
+    await repo.createBranch('feature', branchRef(MAIN));
+    await repo.commit(MAIN, [{ op: 'add', n: 10 }]);
+    await repo.commit('feature', [{ op: 'multiply', n: 2 }]);
+
+    expect(await repo.rebase(MAIN, branchRef('feature'))).toEqual({
+      type: 'not-possible',
+      reason: 'Value is capped at 25.',
+    });
   });
 });
 

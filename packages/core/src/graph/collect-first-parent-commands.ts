@@ -1,4 +1,4 @@
-import type { Hash } from '../commit/commit';
+import type { Commit, Hash } from '../commit/commit';
 import type { Json } from '../json';
 import type { CommitGraph } from './commit-graph';
 
@@ -13,7 +13,30 @@ export function collectFirstParentCommands(
   head: Hash,
   base: Hash,
 ): ReadonlyArray<Json> | null {
+  const commits = collectFirstParentCommits(graph, head, base);
   const batches: Array<ReadonlyArray<Json>> = [];
+
+  for (const { delta } of commits ?? []) {
+    if (delta.type === 'state') {
+      return null;
+    }
+
+    batches.push(delta.commands);
+  }
+
+  return commits === null ? null : batches.flat();
+}
+
+/**
+ * The commits on the first-parent chain from `base` (exclusive) to `head`,
+ * oldest first. Null when that chain does not pass through `base`.
+ */
+export function collectFirstParentCommits(
+  graph: CommitGraph,
+  head: Hash,
+  base: Hash,
+): ReadonlyArray<Commit> | null {
+  const commits: Array<Commit> = [];
   let current: Hash | undefined = head;
 
   while (current !== base) {
@@ -22,14 +45,9 @@ export function collectFirstParentCommands(
     }
 
     const commit = graph.get(current);
-
-    if (commit.delta.type === 'state') {
-      return null;
-    }
-
-    batches.push(commit.delta.commands);
+    commits.push(commit);
     current = commit.parents[0];
   }
 
-  return batches.reverse().flat();
+  return commits.reverse();
 }
