@@ -51,6 +51,19 @@ export type PushOutcome =
   | { readonly type: 'up-to-date' }
   | { readonly type: 'rejected' };
 
+export type HistoryEntry<S, C> = {
+  readonly hash: Hash;
+  readonly parents: ReadonlyArray<Hash>;
+  readonly kind: 'root' | 'change' | 'merge' | 'undo';
+  /** Null for the root, which has no author. */
+  readonly author: string | null;
+  readonly time: number | null;
+  /** Null when the commit replaced the state instead of running commands. */
+  readonly commands: ReadonlyArray<C> | null;
+  /** The state after this commit. */
+  readonly state: S;
+};
+
 /** A divergence the strategy could not resolve; see Repo.completeMerge. */
 export type PendingMerge<S, C> = MergeInput<S, C> & {
   readonly branch: string;
@@ -232,6 +245,36 @@ export class Repo<S, C> {
 
   public compareCommits(ours: Hash, theirs: Hash): Relation {
     return compareHeads(this._graph, ours, theirs);
+  }
+
+  /** Commits reachable from `ref`, newest first, at most `limit` of them. */
+  public async readHistory(
+    ref: RefName,
+    limit = 50,
+  ): Promise<ReadonlyArray<HistoryEntry<S, C>>> {
+    const head = await this.readRequiredHead(ref);
+    const newestFirst = [...listMissing(this._graph, [head], [])].reverse();
+
+    return newestFirst.slice(0, limit).map((c) => this.describeCommit(c));
+  }
+
+  private describeCommit(commit: Commit): HistoryEntry<S, C> {
+    const { hash, parents, delta } = commit;
+    const meta =
+      commit.parents.length === 0 ? null : (commit.meta as ChangeMeta);
+
+    return {
+      hash,
+      parents,
+      kind: classifyCommit(commit),
+      author: meta?.author ?? null,
+      time: meta?.time ?? null,
+      commands:
+        delta.type === 'commands'
+          ? delta.commands.map((j) => this._options.codec.decodeCommand(j))
+          : null,
+      state: this._resolver.resolveState(hash),
+    };
   }
 
   /** Integrates `theirs` into `branch`. */
@@ -439,6 +482,20 @@ export function branchRef(branch: string): RefName {
 
 export function remoteRef(remote: string, branch: string): RefName {
   return `remotes/${remote}/${branch}`;
+}
+
+function classifyCommit(
+  commit: Commit,
+): HistoryEntry<unknown, unknown>['kind'] {
+  if (commit.parents.length === 0) {
+    return 'root';
+  }
+
+  if (commit.parents.length > 1) {
+    return 'merge';
+  }
+
+  return (commit.meta as ChangeMeta).reverts ? 'undo' : 'change';
 }
 
 /** "heads/main" on remote "origin" is tracked locally as "remotes/origin/main". */
