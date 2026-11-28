@@ -139,6 +139,44 @@ describe('SyncEngine while offline', () => {
   });
 });
 
+describe('SyncEngine with a merge that needs a person', () => {
+  it('exposes the conflict, holds pushes, and syncs the resolution', async () => {
+    const host = await openHost();
+    const phone = await openRepo('phone', host);
+    await phone.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+    await phone.push(MAIN, 'origin');
+    const doc = await SyncEngine.start({
+      repo: await openRepo('laptop', host),
+      strategy: manual(),
+    });
+
+    doc.apply({ op: 'add', n: 5 });
+    await doc.syncNow();
+
+    expect(doc.snapshot.conflict).toMatchObject({
+      base: { value: 10 },
+      ours: { value: 15 },
+      theirs: { value: 20 },
+    });
+    expect(doc.snapshot.sync).toMatchObject({
+      connection: 'online',
+      relation: 'diverged',
+      lastError: null,
+    });
+
+    await doc.snapshot.conflict?.resolve({ state: { value: 25 } });
+    expect(doc.snapshot.conflict).toBeNull();
+    expect(doc.snapshot.state).toEqual({ value: 25 });
+
+    await doc.syncNow();
+    await phone.fetch('origin');
+    expect(await phone.readState(remoteRef('origin', MAIN))).toEqual({
+      value: 25,
+    });
+    await doc.close();
+  });
+});
+
 /** Runs `beforePush` once, just before the first push goes through. */
 class BeforeFirstPushRemote implements Remote {
   private _pending: (() => Promise<void>) | undefined;
