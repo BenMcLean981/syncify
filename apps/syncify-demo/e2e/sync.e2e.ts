@@ -26,6 +26,10 @@ test('edits made offline on both sides merge automatically', async ({
 
   await expect(value(laptop)).toHaveText('30');
   await expect(value(phone)).toHaveText('30');
+  await expect(historyRows(laptop).first()).toContainText(
+    'Merged both sides · you',
+  );
+  await expect(historyRows(phone).first()).toContainText('Merged both sides');
 });
 
 test('a clash can be resolved by hand', async ({ browser }) => {
@@ -112,6 +116,10 @@ async function apply(page: Page, operation: string, n: number): Promise<void> {
 
 function value(page: Page) {
   return page.getByRole('status', { name: 'Value' });
+}
+
+function historyRows(page: Page) {
+  return page.getByRole('list', { name: 'History' }).getByRole('listitem');
 }
 
 function status(page: Page) {
