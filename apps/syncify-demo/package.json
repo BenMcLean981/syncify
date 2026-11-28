@@ -15,20 +15,25 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@syncify/browser": "workspace:*",
+    "@syncify/calculator": "workspace:*",
     "@syncify/core": "workspace:*",
+    "@syncify/http": "workspace:*",
     "@syncify/react": "workspace:*",
     "react": "catalog:",
-    "react-dom": "catalog:",
-    "react-icons": "^5.5.0"
+    "react-dom": "catalog:"
   },
   "devDependencies": {
     "@syncify/oxfmt-config": "workspace:*",
     "@syncify/oxlint-config": "workspace:*",
     "@syncify/typescript-config": "workspace:*",
     "@tailwindcss/vite": "^4.1.5",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tailwindcss": "^4.1.5",

@@ -269,12 +269,14 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       return null;
     }
 
-    const { base, ours, theirs, reason } = pending;
+    const { base, ours, theirs, ourCommands, theirCommands, reason } = pending;
 
     return {
       base,
       ours,
       theirs,
+      ourCommands,
+      theirCommands,
       reason,
       resolve: (result) => this.resolveConflict(pending, result),
     };
