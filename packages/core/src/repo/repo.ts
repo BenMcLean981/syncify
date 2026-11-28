@@ -5,6 +5,7 @@ import {
   createCommit,
   createRootCommit,
   type Hash,
+  type RootCommit,
 } from '../commit/commit';
 import { collectFirstParentCommands } from '../graph/collect-first-parent-commands';
 import { CommitGraph } from '../graph/commit-graph';
@@ -69,10 +70,17 @@ export class Repo<S, C> {
 
   private readonly _resolver: StateResolver<S, C>;
 
+  private readonly _root: RootCommit;
+
   private constructor(options: RepoOptions<S, C>, graph: CommitGraph) {
     this._options = options;
     this._graph = graph;
     this._resolver = new StateResolver(graph, options.model, options.codec);
+    this._root = createRootCommit({
+      document: options.document,
+      schema: options.codec.schema,
+      state: options.codec.encodeState(options.initial),
+    });
   }
 
   public static async open<S, C>(
@@ -85,6 +93,11 @@ export class Repo<S, C> {
     await repo.ensureRoot();
 
     return repo;
+  }
+
+  /** The document's root commit, the same on every replica. */
+  public get rootHash(): Hash {
+    return this._root.hash;
   }
 
   public async readHead(ref: RefName): Promise<Hash | undefined> {
@@ -210,11 +223,14 @@ export class Repo<S, C> {
   }
 
   public async compare(ours: RefName, theirs: RefName): Promise<Relation> {
-    return compareHeads(
-      this._graph,
+    return this.compareCommits(
       await this.readRequiredHead(ours),
       await this.readRequiredHead(theirs),
     );
+  }
+
+  public compareCommits(ours: Hash, theirs: Hash): Relation {
+    return compareHeads(this._graph, ours, theirs);
   }
 
   /** Integrates `theirs` into `branch`. */
@@ -358,12 +374,8 @@ export class Repo<S, C> {
   }
 
   private async ensureRoot(): Promise<void> {
-    const { document, codec, initial, objects, refs } = this._options;
-    const root = createRootCommit({
-      document,
-      schema: codec.schema,
-      state: codec.encodeState(initial),
-    });
+    const { objects, refs } = this._options;
+    const root = this._root;
 
     if (!this._graph.has(root.hash)) {
       this._graph.add(root);
