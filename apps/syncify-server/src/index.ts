@@ -2,8 +2,6 @@ import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUI from '@fastify/swagger-ui';
 import Fastify from 'fastify';
 
-import { registerWorkspaceRoutes } from './workspace-routes';
-
 const fastify = Fastify({
   logger: {
     transport: {
@@ -37,7 +35,7 @@ await registerSwagger();
 registerRoutes();
 
 function registerRoutes() {
-  registerWorkspaceRoutes(fastify);
+  fastify.get('/', async () => ({ docs: '/docs' }));
 }
 
 async function registerSwagger() {
