@@ -51,7 +51,7 @@ export type SyncStatus = {
 /** A merge waiting for a person. Rebuilt if either side moves. */
 export type Conflict<S, C> = Pick<
   PendingMerge<S, C>,
-  'base' | 'ours' | 'theirs' | 'reason'
+  'base' | 'ours' | 'theirs' | 'ourCommands' | 'theirCommands' | 'reason'
 > & {
   resolve(result: { commands: ReadonlyArray<C> } | { state: S }): Promise<void>;
 };
