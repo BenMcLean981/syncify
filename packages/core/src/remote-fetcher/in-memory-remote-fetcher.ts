@@ -21,7 +21,7 @@ export class InMemoryRemoteFetcher<TState extends Memento>
   private readonly _stateRestorer: StateRestorer<TState>;
 
   public constructor(
-    workspace: Workspace<TState> = InMemoryWorkspace.makeEmpty(),
+    workspace: Workspace<TState> | undefined = InMemoryWorkspace.makeEmpty(),
     commandRestorer: CommandRestorer<TState>,
     stateRestorer: StateRestorer<TState>
   ) {
