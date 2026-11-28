@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createRootCommit } from '../../commit/commit';
+import { manual, replayTheirs } from '../../merge/strategies';
 import { MemoryObjectStore } from '../../storage/memory-object-store';
 import { MemoryRefStore } from '../../storage/memory-ref-store';
 import {
@@ -35,6 +36,83 @@ describe('Repo.commit', () => {
 
     const reopened = await Repo.open({ ...options, author: 'someone-else' });
     expect(await reopened.readState(branchRef(MAIN))).toEqual({ value: 30 });
+  });
+});
+
+describe('Repo.createBranch', () => {
+  it('starts a branch at a ref, and its commits leave the source alone', async () => {
+    const repo = await Repo.open(makeOptions());
+    await repo.commit(MAIN, [{ op: 'add', n: 1 }]);
+
+    await repo.createBranch('feature', branchRef(MAIN));
+    await repo.commit('feature', [{ op: 'add', n: 100 }]);
+
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 11 });
+    expect(await repo.readState(branchRef('feature'))).toEqual({ value: 111 });
+  });
+});
+
+describe('Repo.merge', () => {
+  it('fast-forwards when behind and does nothing when up to date', async () => {
+    const repo = await Repo.open(makeOptions());
+    await repo.createBranch('feature', branchRef(MAIN));
+    const featureHead = await repo.commit('feature', [{ op: 'add', n: 1 }]);
+
+    expect(await repo.merge(MAIN, branchRef('feature'), manual())).toEqual({
+      type: 'fast-forward',
+      head: featureHead,
+    });
+    expect(await repo.readHead(branchRef(MAIN))).toBe(featureHead);
+    expect(await repo.merge(MAIN, branchRef('feature'), manual())).toEqual({
+      type: 'up-to-date',
+    });
+  });
+
+  it('records the strategy result in a merge commit with both heads as parents', async () => {
+    const repo = await Repo.open(makeOptions());
+    await repo.createBranch('feature', branchRef(MAIN));
+    await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    await repo.commit('feature', [{ op: 'multiply', n: 2 }]);
+
+    const outcome = await repo.merge(
+      MAIN,
+      branchRef('feature'),
+      replayTheirs(counterModel),
+    );
+
+    expect(outcome.type).toBe('merged');
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 30 });
+    expect(await repo.compare(branchRef(MAIN), branchRef('feature'))).toEqual({
+      kind: 'ahead',
+      ahead: 2,
+    });
+  });
+
+  it('leaves the branch alone when the strategy defers, until the merge is completed', async () => {
+    const repo = await Repo.open(makeOptions());
+    await repo.createBranch('feature', branchRef(MAIN));
+    const ourHead = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    await repo.commit('feature', [{ op: 'multiply', n: 2 }]);
+
+    const outcome = await repo.merge(MAIN, branchRef('feature'), manual());
+
+    if (outcome.type !== 'deferred') throw new Error('Expected a deferral.');
+    expect(outcome.pending).toMatchObject({
+      base: { value: 10 },
+      ours: { value: 15 },
+      theirs: { value: 20 },
+      ourCommands: [{ op: 'add', n: 5 }],
+      theirCommands: [{ op: 'multiply', n: 2 }],
+    });
+    expect(await repo.readHead(branchRef(MAIN))).toBe(ourHead);
+
+    await repo.completeMerge(outcome.pending, { state: { value: 99 } });
+
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 99 });
+    expect(await repo.compare(branchRef(MAIN), branchRef('feature'))).toEqual({
+      kind: 'ahead',
+      ahead: 2,
+    });
   });
 });
 
