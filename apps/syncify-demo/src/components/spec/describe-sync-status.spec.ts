@@ -25,6 +25,21 @@ describe('describeSyncStatus', () => {
       'Offline',
     ],
     [
+      'a failing server',
+      { connection: 'online', lastError: { kind: 'server', message: '500' } },
+      false,
+      'Server error',
+    ],
+    [
+      'a local problem as still synced',
+      {
+        connection: 'online',
+        lastError: { kind: 'local', message: 'Could not undo' },
+      },
+      false,
+      'Synced',
+    ],
+    [
       'syncing',
       { connection: 'online', activity: 'syncing' },
       false,

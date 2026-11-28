@@ -137,7 +137,7 @@ export function CalculatorScreen(props: CalculatorScreenProps) {
       </footer>
       {snapshot.sync.lastError && (
         <p className='text-center text-xs text-neutral-500'>
-          Last error: {snapshot.sync.lastError}
+          Last error: {snapshot.sync.lastError.message}
         </p>
       )}
     </main>
