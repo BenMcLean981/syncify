@@ -116,6 +116,18 @@ describe('Repo.merge', () => {
   });
 });
 
+describe('Repo.revert', () => {
+  it('applies the inverse of a past commit to the current head, keeping later work', async () => {
+    const repo = await Repo.open(makeOptions());
+    const plusFive = await repo.commit(MAIN, [{ op: 'add', n: 5 }]);
+    await repo.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+
+    await repo.revert(MAIN, plusFive);
+
+    expect(await repo.readState(branchRef(MAIN))).toEqual({ value: 25 });
+  });
+});
+
 function makeOptions(initial: CounterState = { value: 10 }) {
   return {
     document: 'doc-1',

@@ -7,12 +7,14 @@ import {
   remoteRef,
   type Repo,
 } from '../repo/repo';
+import { SyncScheduler } from './sync-scheduler';
 import type {
   Conflict,
   DocumentSnapshot,
   SyncedDocument,
   SyncStatus,
 } from './synced-document';
+import { UndoHistory } from './undo-history';
 
 /** A cycle gives up after this many rejected pushes and backs off. */
 const MAX_PUSH_ATTEMPTS = 5;
@@ -48,6 +50,10 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
   private readonly _clock: () => number;
 
+  private readonly _scheduler: SyncScheduler;
+
+  private readonly _history = new UndoHistory();
+
   private readonly _listeners = new Set<() => void>();
 
   private _snapshot: DocumentSnapshot<S, C>;
@@ -66,6 +72,10 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     this._remote = options.remote ?? 'origin';
     this._strategy = options.strategy;
     this._clock = options.clock ?? Date.now;
+    this._scheduler = new SyncScheduler(() => this.attemptSync(), {
+      debounceMs: options.debounceMs ?? 500,
+      intervalMs: options.intervalMs ?? 30_000,
+    });
     this._snapshot = makeInitialSnapshot(state);
   }
 
@@ -75,7 +85,10 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     const branch = options.branch ?? MAIN;
     const state = await options.repo.readState(branchRef(branch));
 
-    return new SyncEngine(options, state);
+    const engine = new SyncEngine(options, state);
+    engine._scheduler.start();
+
+    return engine;
   }
 
   public get snapshot(): DocumentSnapshot<S, C> {
@@ -93,28 +106,72 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     this.publish({ ...this._snapshot, state });
 
     this._unsaved.push(commands);
-    void this.enqueueLocal(async () => {
-      await this._repo.commit(this._branch, commands);
+    const commit = this.enqueueLocal(async () => {
+      const hash = await this._repo.commit(this._branch, commands);
       this._unsaved.shift();
+
+      return hash;
     });
+    this._history.recordEdit(commit);
+    this.publishHistory();
+    this._scheduler.notifyEdit();
   }
 
   public undo(): void {
-    throw new Error('Not implemented.');
+    const target = this._history.takeUndo();
+
+    if (target !== undefined) {
+      void this.enqueueLocal(async () =>
+        this._repo.revert(this._branch, await target),
+      );
+      this.afterHistoryChange();
+    }
   }
 
   public redo(): void {
-    throw new Error('Not implemented.');
+    const original = this._history.takeRedo();
+
+    if (original !== undefined) {
+      this._history.recordRedo(
+        this.enqueueLocal(async () =>
+          this._repo.reapply(this._branch, await original),
+        ),
+      );
+      this.afterHistoryChange();
+    }
+  }
+
+  private afterHistoryChange(): void {
+    this.publishHistory();
+    void this.refreshSnapshot({});
+    this._scheduler.notifyEdit();
+  }
+
+  private publishHistory(): void {
+    this.publish({
+      ...this._snapshot,
+      canUndo: this._history.canUndo,
+      canRedo: this._history.canRedo,
+    });
   }
 
   public async syncNow(): Promise<void> {
+    await this._scheduler.requestSync();
+  }
+
+  /** One sync cycle; failures become status, never exceptions. */
+  private async attemptSync(): Promise<boolean> {
     try {
       await this.runCycle();
+
+      return true;
     } catch (error) {
       await this.refreshSnapshot({
         connection: 'offline',
         lastError: error instanceof Error ? error.message : String(error),
       });
+
+      return false;
     }
   }
 
@@ -144,11 +201,14 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   }
 
   public pause(): void {
-    throw new Error('Not implemented.');
+    this._scheduler.stop();
+    this.publishSync({ activity: 'paused' });
   }
 
   public resume(): void {
-    throw new Error('Not implemented.');
+    this._scheduler.start();
+    this.publishSync({ activity: 'idle' });
+    void this._scheduler.requestSync();
   }
 
   public async waitUntilSaved(): Promise<void> {
@@ -156,6 +216,7 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   }
 
   public async close(): Promise<void> {
+    this._scheduler.stop();
     await this.waitUntilSaved();
     this._listeners.clear();
   }
@@ -249,6 +310,13 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       case 'diverged':
         return { relation: 'diverged', pendingCommits: relation.ahead };
     }
+  }
+
+  private publishSync(sync: Partial<SyncStatus>): void {
+    this.publish({
+      ...this._snapshot,
+      sync: { ...this._snapshot.sync, ...sync },
+    });
   }
 
   private publish(snapshot: DocumentSnapshot<S, C>): void {
