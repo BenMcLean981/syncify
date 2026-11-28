@@ -26,7 +26,7 @@ export function getCommitId(c: CommitSnapshot): ID {
   return getCommitIdFromHash(c.hash);
 }
 
-export function getCommitIdFromHash(hash: string) {
+export function getCommitIdFromHash(hash: string): ID {
   return hashAsUUID(hash);
 }
 
