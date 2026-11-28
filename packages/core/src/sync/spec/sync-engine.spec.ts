@@ -214,6 +214,59 @@ describe('SyncEngine.readHistory', () => {
   });
 });
 
+describe('SyncEngine with rebase integration', () => {
+  it('replays local edits on top of remote ones, keeping history linear and undoable', async () => {
+    const host = await openHost();
+    const phone = await openRepo('phone', host);
+    await phone.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+    await phone.push(MAIN, 'origin');
+    const doc = await SyncEngine.start({
+      repo: await openRepo('laptop', host),
+      strategy: manual(),
+      integration: 'rebase',
+    });
+
+    doc.apply({ op: 'add', n: 5 });
+    await doc.syncNow();
+
+    expect(doc.snapshot.state).toEqual({ value: 25 });
+    expect(doc.snapshot.conflict).toBeNull();
+    expect((await doc.readHistory()).map((e) => e.kind)).toEqual([
+      'change',
+      'change',
+      'root',
+    ]);
+
+    doc.undo();
+    await doc.waitUntilSaved();
+    expect(doc.snapshot.state).toEqual({ value: 20 });
+    await doc.close();
+  });
+
+  it('falls back to a merge when local commits cannot be replayed', async () => {
+    const host = await openHost();
+    const phone = await openRepo('phone', host);
+    await phone.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+    await phone.push(MAIN, 'origin');
+    const repo = await openRepo('laptop', host);
+    await repo.createBranch('side', branchRef(MAIN));
+    await repo.commit('side', [{ op: 'add', n: 1 }]);
+    await repo.commit(MAIN, [{ op: 'add', n: 2 }]);
+    await repo.merge(MAIN, branchRef('side'), replayTheirs(counterModel));
+    const doc = await SyncEngine.start({
+      repo,
+      strategy: replayTheirs(counterModel),
+      integration: 'rebase',
+    });
+
+    await doc.syncNow();
+
+    expect(doc.snapshot.state).toEqual({ value: 26 });
+    expect((await doc.readHistory(1))[0].kind).toBe('merge');
+    await doc.close();
+  });
+});
+
 describe('SyncEngine undo and redo', () => {
   it("undoes and redoes this session's own edits in order", async () => {
     const doc = await SyncEngine.start({
