@@ -14,6 +14,7 @@ import type {
   SyncedDocument,
   SyncStatus,
 } from './synced-document';
+import { UndoHistory } from './undo-history';
 
 /** A cycle gives up after this many rejected pushes and backs off. */
 const MAX_PUSH_ATTEMPTS = 5;
@@ -50,6 +51,8 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   private readonly _clock: () => number;
 
   private readonly _scheduler: SyncScheduler;
+
+  private readonly _history = new UndoHistory();
 
   private readonly _listeners = new Set<() => void>();
 
@@ -103,19 +106,53 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     this.publish({ ...this._snapshot, state });
 
     this._unsaved.push(commands);
-    void this.enqueueLocal(async () => {
-      await this._repo.commit(this._branch, commands);
+    const commit = this.enqueueLocal(async () => {
+      const hash = await this._repo.commit(this._branch, commands);
       this._unsaved.shift();
+
+      return hash;
     });
+    this._history.recordEdit(commit);
+    this.publishHistory();
     this._scheduler.notifyEdit();
   }
 
   public undo(): void {
-    throw new Error('Not implemented.');
+    const target = this._history.takeUndo();
+
+    if (target !== undefined) {
+      void this.enqueueLocal(async () =>
+        this._repo.revert(this._branch, await target),
+      );
+      this.afterHistoryChange();
+    }
   }
 
   public redo(): void {
-    throw new Error('Not implemented.');
+    const original = this._history.takeRedo();
+
+    if (original !== undefined) {
+      this._history.recordRedo(
+        this.enqueueLocal(async () =>
+          this._repo.reapply(this._branch, await original),
+        ),
+      );
+      this.afterHistoryChange();
+    }
+  }
+
+  private afterHistoryChange(): void {
+    this.publishHistory();
+    void this.refreshSnapshot({});
+    this._scheduler.notifyEdit();
+  }
+
+  private publishHistory(): void {
+    this.publish({
+      ...this._snapshot,
+      canUndo: this._history.canUndo,
+      canRedo: this._history.canRedo,
+    });
   }
 
   public async syncNow(): Promise<void> {
