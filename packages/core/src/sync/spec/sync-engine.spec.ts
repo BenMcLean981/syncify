@@ -198,6 +198,22 @@ describe('SyncEngine with a merge that needs a person', () => {
   });
 });
 
+describe('SyncEngine.readHistory', () => {
+  it('lists the branch history once edits are saved, newest first', async () => {
+    const doc = await SyncEngine.start({
+      repo: await openRepo(),
+      strategy: manual(),
+    });
+
+    doc.apply({ op: 'add', n: 5 });
+    await doc.waitUntilSaved();
+
+    const history = await doc.readHistory(10);
+    expect(history.map((e) => e.state)).toEqual([{ value: 15 }, { value: 10 }]);
+    await doc.close();
+  });
+});
+
 describe('SyncEngine undo and redo', () => {
   it("undoes and redoes this session's own edits in order", async () => {
     const doc = await SyncEngine.start({
