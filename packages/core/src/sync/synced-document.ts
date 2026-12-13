@@ -48,7 +48,17 @@ export type SyncStatus = {
   /** Local commits the server has not seen. */
   readonly pendingCommits: number;
   readonly lastSyncedAt: number | null;
-  readonly lastError: string | null;
+  readonly lastError: SyncError | null;
+};
+
+/**
+ * What went wrong most recently. "network": the remote could not be
+ * reached; "server": it answered with a failure; "local": something on this
+ * device failed (storage, or an undo that could not be done).
+ */
+export type SyncError = {
+  readonly kind: 'network' | 'server' | 'local';
+  readonly message: string;
 };
 
 /** A merge waiting for a person. Rebuilt if either side moves. */
