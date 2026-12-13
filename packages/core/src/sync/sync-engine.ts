@@ -162,6 +162,8 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
   /** One sync cycle; failures become status, never exceptions. */
   private async attemptSync(): Promise<boolean> {
+    this.updateActivity('syncing');
+
     try {
       await this.runCycle();
 
@@ -173,6 +175,15 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       });
 
       return false;
+    } finally {
+      this.updateActivity('idle');
+    }
+  }
+
+  /** Paused wins: a manual sync while paused leaves the status paused. */
+  private updateActivity(activity: 'syncing' | 'idle'): void {
+    if (this._snapshot.sync.activity !== 'paused') {
+      this.publishSync({ activity });
     }
   }
 
@@ -258,12 +269,14 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       return null;
     }
 
-    const { base, ours, theirs, reason } = pending;
+    const { base, ours, theirs, ourCommands, theirCommands, reason } = pending;
 
     return {
       base,
       ours,
       theirs,
+      ourCommands,
+      theirCommands,
       reason,
       resolve: (result) => this.resolveConflict(pending, result),
     };
