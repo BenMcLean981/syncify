@@ -9,6 +9,7 @@ import {
   remoteRef,
   type Repo,
 } from '../repo/repo';
+import type { RefName } from '../storage/stores';
 import { SyncScheduler } from './sync-scheduler';
 import type {
   Conflict,
@@ -34,7 +35,15 @@ export type SyncEngineOptions<S, C> = {
   readonly intervalMs?: number;
   /** Defaults to Date.now. */
   readonly clock?: () => number;
+  /**
+   * How to integrate remote changes. "merge" (the default) records a merge
+   * commit; "rebase" replays unpushed local commits on top for linear
+   * history, falling back to a merge when that is not possible.
+   */
+  readonly integration?: Integration;
 };
+
+export type Integration = 'merge' | 'rebase';
 
 /**
  * Keeps one branch of a Repo in sync with a remote. Network calls run
@@ -51,6 +60,8 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   private readonly _strategy: MergeStrategy<S, C>;
 
   private readonly _clock: () => number;
+
+  private readonly _integration: Integration;
 
   private readonly _scheduler: SyncScheduler;
 
@@ -74,6 +85,7 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     this._remote = options.remote ?? 'origin';
     this._strategy = options.strategy;
     this._clock = options.clock ?? Date.now;
+    this._integration = options.integration ?? 'merge';
     this._scheduler = new SyncScheduler(() => this.attemptSync(), {
       debounceMs: options.debounceMs ?? 500,
       intervalMs: options.intervalMs ?? 30_000,
@@ -254,6 +266,12 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
       return 'integrated';
     }
 
+    if (this._integration === 'rebase' && (await this.tryRebase(tracking))) {
+      this._pending = null;
+
+      return 'integrated';
+    }
+
     const outcome = await this._repo.merge(
       this._branch,
       tracking,
@@ -262,6 +280,17 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     this._pending = outcome.type === 'deferred' ? outcome.pending : null;
 
     return this._pending ? 'conflict' : 'integrated';
+  }
+
+  /** Rebases onto `tracking`; false when only a merge can integrate it. */
+  private async tryRebase(tracking: RefName): Promise<boolean> {
+    const outcome = await this._repo.rebase(this._branch, tracking);
+
+    if (outcome.type === 'rebased') {
+      this._history.remap(outcome.replaced);
+    }
+
+    return outcome.type !== 'not-possible';
   }
 
   private async resolveConflict(

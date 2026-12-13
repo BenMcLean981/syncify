@@ -7,7 +7,10 @@ import {
   type Hash,
   type RootCommit,
 } from '../commit/commit';
-import { collectFirstParentCommands } from '../graph/collect-first-parent-commands';
+import {
+  collectFirstParentCommands,
+  collectFirstParentCommits,
+} from '../graph/collect-first-parent-commands';
 import { CommitGraph } from '../graph/commit-graph';
 import { compareHeads, type Relation } from '../graph/compare-heads';
 import { listMissing } from '../graph/list-missing';
@@ -63,6 +66,17 @@ export type HistoryEntry<S, C> = {
   /** The state after this commit. */
   readonly state: S;
 };
+
+export type RebaseOutcome =
+  | { readonly type: 'up-to-date' }
+  | { readonly type: 'fast-forward'; readonly head: Hash }
+  | {
+      readonly type: 'rebased';
+      readonly head: Hash;
+      /** Each replayed commit's old hash and its replacement. */
+      readonly replaced: ReadonlyMap<Hash, Hash>;
+    }
+  | { readonly type: 'not-possible'; readonly reason: string };
 
 /** A divergence the strategy could not resolve; see Repo.completeMerge. */
 export type PendingMerge<S, C> = MergeInput<S, C> & {
@@ -304,6 +318,94 @@ export class Repo<S, C> {
           strategy,
         );
     }
+  }
+
+  /**
+   * Replays `branch`'s commits since the merge base on top of `onto`, so
+   * history stays linear. Only for commits nobody else has: their hashes
+   * change. Not possible when those commits include a merge or a state
+   * replacement, or when a command fails on the new base.
+   */
+  public async rebase(branch: string, onto: RefName): Promise<RebaseOutcome> {
+    const ref = branchRef(branch);
+    const ourHead = await this.readRequiredHead(ref);
+    const theirHead = await this.readRequiredHead(onto);
+    const relation = compareHeads(this._graph, ourHead, theirHead);
+
+    switch (relation.kind) {
+      case 'equal':
+      case 'ahead':
+        return { type: 'up-to-date' };
+      case 'behind':
+        await this.moveRef(ref, ourHead, theirHead);
+        return { type: 'fast-forward', head: theirHead };
+      case 'diverged':
+        return this.replayOnto(ref, ourHead, theirHead, relation.base);
+    }
+  }
+
+  private async replayOnto(
+    ref: RefName,
+    ourHead: Hash,
+    theirHead: Hash,
+    base: Hash,
+  ): Promise<RebaseOutcome> {
+    const ours = collectFirstParentCommits(this._graph, ourHead, base);
+    const problem =
+      ours === null
+        ? 'Our changes reach the merge base only through a merge.'
+        : this.findReplayProblem(ours, theirHead);
+
+    if (ours === null || problem !== null) {
+      return { type: 'not-possible', reason: problem ?? '' };
+    }
+
+    const replaced = new Map<Hash, Hash>();
+    const replayed: Array<Commit> = [];
+    let parent = theirHead;
+
+    for (const original of ours) {
+      const meta = original.meta as ChangeMeta;
+      const copy = createCommit({
+        parents: [parent],
+        delta: original.delta,
+        meta: { ...meta, time: this.makeMeta().time },
+      });
+
+      replaced.set(original.hash, copy.hash);
+      replayed.push(copy);
+      parent = copy.hash;
+    }
+
+    await this.addCommits(replayed);
+    await this.moveRef(ref, ourHead, parent);
+
+    return { type: 'rebased', head: parent, replaced };
+  }
+
+  /** Why `commits` cannot be replayed on `onto`, or null if they can. */
+  private findReplayProblem(
+    commits: ReadonlyArray<Commit>,
+    onto: Hash,
+  ): string | null {
+    const { model, codec } = this._options;
+    let state = this._resolver.resolveState(onto);
+
+    for (const { parents, delta } of commits) {
+      if (parents.length > 1 || delta.type !== 'commands') {
+        return 'Our changes include a merge or a replaced state, so they cannot be replayed.';
+      }
+
+      try {
+        state = delta.commands
+          .map((j) => codec.decodeCommand(j))
+          .reduce((s, c) => model.apply(s, c), state);
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+    }
+
+    return null;
   }
 
   /** Writes a person's resolution of a deferred merge. */
