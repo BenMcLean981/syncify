@@ -141,10 +141,21 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
     const target = this._history.takeUndo();
 
     if (target !== undefined) {
-      void this.enqueueLocal(async () =>
-        this._repo.revert(this._branch, await target),
-      );
+      void this.enqueueLocal(() => this.revertOrExplain(target));
       this.afterHistoryChange();
+    }
+  }
+
+  /** An undo that cannot be done is dropped and explained, not thrown. */
+  private async revertOrExplain(target: Promise<Hash>): Promise<void> {
+    try {
+      await this._repo.revert(this._branch, await target);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+
+      this._history.forgetRedo(target);
+      this.publishHistory();
+      this.publishSync({ lastError: `Could not undo: ${reason}` });
     }
   }
 

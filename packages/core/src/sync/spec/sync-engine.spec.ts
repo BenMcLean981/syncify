@@ -302,6 +302,40 @@ describe('SyncEngine undo and redo', () => {
     expect(doc.snapshot.canRedo).toBe(false);
     await doc.close();
   });
+
+  it('explains an undo it cannot do and leaves the value alone', async () => {
+    const host = await openHost();
+    const phone = await openRepo('phone', host);
+    await phone.commit(MAIN, [{ op: 'multiply', n: 2 }]);
+    await phone.push(MAIN, 'origin');
+    const repo = await Repo.open({
+      document: 'doc-1',
+      initial: { value: 10 },
+      model: { apply: counterModel.apply },
+      codec: counterCodec,
+      objects: new MemoryObjectStore(),
+      refs: new MemoryRefStore(),
+      author: 'laptop',
+      remotes: { origin: host },
+    });
+    const doc = await SyncEngine.start({
+      repo,
+      strategy: replayTheirs(counterModel),
+    });
+    doc.apply({ op: 'add', n: 5 });
+    await doc.syncNow();
+    expect(doc.snapshot.state).toEqual({ value: 30 });
+
+    doc.undo();
+    await doc.waitUntilSaved();
+
+    expect(doc.snapshot.state).toEqual({ value: 30 });
+    expect(doc.snapshot.sync.lastError).toBe(
+      'Could not undo: This change was made before a merge, so it cannot be undone.',
+    );
+    expect(doc.snapshot).toMatchObject({ canUndo: false, canRedo: false });
+    await doc.close();
+  });
 });
 
 /** Runs `beforePush` once, just before the first push goes through. */
