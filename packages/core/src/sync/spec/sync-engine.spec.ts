@@ -177,6 +177,43 @@ describe('SyncEngine with a merge that needs a person', () => {
   });
 });
 
+describe('SyncEngine undo and redo', () => {
+  it("undoes and redoes this session's own edits in order", async () => {
+    const doc = await SyncEngine.start({
+      repo: await openRepo(),
+      strategy: manual(),
+    });
+    expect(doc.snapshot).toMatchObject({ canUndo: false, canRedo: false });
+
+    doc.apply({ op: 'add', n: 5 });
+    doc.apply({ op: 'multiply', n: 2 });
+    expect(doc.snapshot).toMatchObject({ state: { value: 30 }, canUndo: true });
+
+    doc.undo();
+    await doc.waitUntilSaved();
+    expect(doc.snapshot).toMatchObject({ state: { value: 15 }, canRedo: true });
+
+    doc.undo();
+    await doc.waitUntilSaved();
+    expect(doc.snapshot).toMatchObject({
+      state: { value: 10 },
+      canUndo: false,
+    });
+
+    doc.redo();
+    await doc.waitUntilSaved();
+    expect(doc.snapshot).toMatchObject({
+      state: { value: 15 },
+      canUndo: true,
+      canRedo: true,
+    });
+
+    doc.apply({ op: 'add', n: 1 });
+    expect(doc.snapshot.canRedo).toBe(false);
+    await doc.close();
+  });
+});
+
 /** Runs `beforePush` once, just before the first push goes through. */
 class BeforeFirstPushRemote implements Remote {
   private _pending: (() => Promise<void>) | undefined;
