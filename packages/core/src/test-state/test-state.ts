@@ -22,7 +22,7 @@ export class TestState implements Memento, Equalable {
     }
   }
 
-  public equals(other: unknown) {
+  public equals(other: unknown): boolean {
     if (other instanceof TestState) {
       return this.value === other.value
     } else {

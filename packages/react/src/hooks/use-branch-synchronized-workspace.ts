@@ -92,8 +92,8 @@ const DEFAULT_FREQUENCY = 10_000;
 export function useBranchSynchronizedWorkspace<TState extends Memento>(
   synchronizer: BranchSynchronizer<TState>,
   initial?: Workspace<TState>,
-  frequency = DEFAULT_FREQUENCY,
-  branchName = MAIN_BRANCH,
+  frequency: number = DEFAULT_FREQUENCY,
+  branchName: string = MAIN_BRANCH,
 ): WorkspaceState<TState> & { fetching: boolean } {
   const synchronizerRef = useRef(synchronizer);
   const branchNameRef = useRef(branchName);

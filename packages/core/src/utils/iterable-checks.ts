@@ -3,7 +3,7 @@ import {
   type EqualityChecker,
 } from '../equality';
 
-export function isEmpty(iterable: Iterable<unknown>) {
+export function isEmpty(iterable: Iterable<unknown>): boolean {
   return [...iterable].length === 0;
 }
 
@@ -80,11 +80,11 @@ function remoteAtIndex<T>(arr: Array<T>, i2: number): Array<T> {
   return [...before, ...after];
 }
 
-export function diffLength<T>(it1: Iterable<T>, it2: Iterable<T>) {
+export function diffLength<T>(it1: Iterable<T>, it2: Iterable<T>): boolean {
   return getSize(it1) !== getSize(it2);
 }
 
-export function bothZeroLength<T>(it1: Iterable<T>, it2: Iterable<T>) {
+export function bothZeroLength<T>(it1: Iterable<T>, it2: Iterable<T>): boolean {
   return getSize(it1) === 0 && getSize(it2) === 0;
 }
 

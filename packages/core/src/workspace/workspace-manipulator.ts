@@ -27,7 +27,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   public apply(
     command: Command<TState>,
-    branchName = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH
   ): WorkspaceManipulator<TState> {
     const head = getHeadHash(this._workspace, branchName);
 
@@ -40,7 +40,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   public mergeTarget(
     target: string,
-    branchName = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH
   ): WorkspaceManipulator<TState> {
     const head = getHeadHash(this._workspace, branchName);
 
@@ -54,7 +54,7 @@ export class WorkspaceManipulator<TState extends Memento> {
    */
   public mergeSource(
     target: string,
-    branchName = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH
   ): WorkspaceManipulator<TState> {
     const head = getHeadHash(this._workspace, branchName);
 
@@ -65,7 +65,7 @@ export class WorkspaceManipulator<TState extends Memento> {
 
   public commit(
     commit: Commit<TState>,
-    branchName = MAIN_BRANCH
+    branchName: string = MAIN_BRANCH
   ): WorkspaceManipulator<TState> {
     const newBranch = makeLocalBranch(branchName, commit.hash);
     const newBranches = this._workspace.branches.updateBranch(newBranch);
@@ -74,11 +74,11 @@ export class WorkspaceManipulator<TState extends Memento> {
     return new WorkspaceManipulator<TState>(ws);
   }
 
-  public canUndo(branchName = MAIN_BRANCH): boolean {
+  public canUndo(branchName: string = MAIN_BRANCH): boolean {
     return this.tryFindingCommitToUndo(branchName) !== undefined;
   }
 
-  public undo(branchName = MAIN_BRANCH): WorkspaceManipulator<TState> {
+  public undo(branchName: string = MAIN_BRANCH): WorkspaceManipulator<TState> {
     const head = getHeadHash(this._workspace, branchName);
 
     const commitToUndo = this.findCommitToUndo(branchName);
@@ -87,11 +87,11 @@ export class WorkspaceManipulator<TState extends Memento> {
     return this.commit(revert);
   }
 
-  public canRedo(branchName = MAIN_BRANCH): boolean {
+  public canRedo(branchName: string = MAIN_BRANCH): boolean {
     return this.tryFindingCommitToRedo(branchName) !== undefined;
   }
 
-  public redo(branchName = MAIN_BRANCH): WorkspaceManipulator<TState> {
+  public redo(branchName: string = MAIN_BRANCH): WorkspaceManipulator<TState> {
     const commitToRedo = this.findCommitToRedo(branchName);
 
     const head = getHeadHash(this._workspace, branchName);
