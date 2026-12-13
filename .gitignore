@@ -142,3 +142,7 @@ vite.config.ts.timestamp-*
 
 # Build output and local data
 .next
+
+# Playwright output
+test-results
+playwright-report
