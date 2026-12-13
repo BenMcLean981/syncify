@@ -10,11 +10,11 @@ export type RootCommit = {
   readonly delta: StateDelta;
 };
 
-export type RootInput = {
+export type RootCommitInput = {
   readonly state: Json;
 };
 
-export function createRootCommit(input: RootInput): RootCommit {
+export function createRootCommit(input: RootCommitInput): RootCommit {
   const parents = [] as const;
   const delta: StateDelta = { type: 'state', state: input.state };
 

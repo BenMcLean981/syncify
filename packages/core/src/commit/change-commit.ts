@@ -9,13 +9,13 @@ export type ChangeCommit = {
   readonly delta: Delta;
 };
 
-export type CommitInput = {
+export type ChangeCommitInput = {
   readonly parents: ReadonlyArray<Hash>;
 
   readonly delta: Delta;
 };
 
-export function createCommit(input: CommitInput): ChangeCommit {
+export function createCommit(input: ChangeCommitInput): ChangeCommit {
   const { parents, delta } = input;
 
   return { hash: hashCommitContent({ parents, delta }), parents, delta };
