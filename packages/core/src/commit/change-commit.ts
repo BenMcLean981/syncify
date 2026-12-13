@@ -15,7 +15,7 @@ export type ChangeCommitInput = {
   readonly delta: Delta;
 };
 
-export function createCommit(input: ChangeCommitInput): ChangeCommit {
+export function createChangeCommit(input: ChangeCommitInput): ChangeCommit {
   const { parents, delta } = input;
 
   return { hash: hashCommitContent({ parents, delta }), parents, delta };

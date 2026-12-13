@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createCommit } from '../change-commit';
+import { createChangeCommit } from '../change-commit';
 import { isCommitIntact } from '../commit';
 import { createRootCommit } from '../root-commit';
 
@@ -21,7 +21,7 @@ const root = createRootCommit({
   state: { value: 0 },
 });
 
-const change = createCommit({
+const change = createChangeCommit({
   parents: [root.hash],
   delta: { type: 'commands', commands: [{ op: 'add', n: 1 }] },
 });
