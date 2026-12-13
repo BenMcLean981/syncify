@@ -23,15 +23,10 @@
     "test": "vitest run",
     "test:watch": "vitest"
   },
-  "dependencies": {
-    "sha1": "^1.1.1",
-    "uuid": "^11.0.5"
-  },
   "devDependencies": {
     "@syncify/oxfmt-config": "workspace:*",
     "@syncify/oxlint-config": "workspace:*",
     "@syncify/typescript-config": "workspace:*",
-    "@types/sha1": "^1.1.5",
     "@vitest/coverage-v8": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
