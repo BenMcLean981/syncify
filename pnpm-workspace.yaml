@@ -9,7 +9,7 @@ catalog:
   '@pothos/core': ^4.15.1
   '@testing-library/jest-dom': ^6.0.0
   '@testing-library/react': ^16.0.0
-  '@types/node': ^25.0.3
+  '@types/node': ^26.0.0
   '@types/react': ^18.3.1
   '@types/react-dom': ^18.3.1
   '@types/styled-components': ^5.1.34
