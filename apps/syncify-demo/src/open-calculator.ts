@@ -30,6 +30,7 @@ export const STRATEGIES: ReadonlyArray<{ name: StrategyName; label: string }> =
   ];
 
 export type OpenCalculator = {
+  readonly actorId: string;
   readonly document: SyncedDocument<CalculatorState, CalculatorCommand>;
   readonly remote: SwitchableRemote;
   readonly selectStrategy: (name: StrategyName) => void;
@@ -65,6 +66,7 @@ export async function openCalculator(
   });
 
   return {
+    actorId,
     document,
     remote,
     selectStrategy: (name) => strategy.select(makeStrategy(name)),

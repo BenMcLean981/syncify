@@ -1,3 +1,5 @@
+import type { CalculatorCommand, CalculatorState } from '@syncify/calculator';
+import type { HistoryEntry } from '@syncify/core';
 import { useSyncedDocument } from '@syncify/react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -9,14 +11,16 @@ import {
 import { CalculatorPanel } from './calculator-panel';
 import { ConflictPanel } from './conflict-panel';
 import { describeSyncStatus, type StatusTone } from './describe-sync-status';
+import { HistoryPanel } from './history-panel';
 
 export type CalculatorScreenProps = {
   readonly calculator: OpenCalculator;
 };
 
 export function CalculatorScreen(props: CalculatorScreenProps) {
-  const { document: doc, remote, selectStrategy } = props.calculator;
+  const { actorId, document: doc, remote, selectStrategy } = props.calculator;
   const snapshot = useSyncedDocument(doc);
+  const history = useHistory(doc, snapshot);
   const [online, setOnline] = useState(true);
   const [strategy, setStrategy] = useState<StrategyName>('replay');
   const status = describeSyncStatus(snapshot.sync, snapshot.conflict !== null);
@@ -80,6 +84,10 @@ export function CalculatorScreen(props: CalculatorScreenProps) {
         </div>
       )}
 
+      <div className='flex justify-center'>
+        <HistoryPanel entries={history} me={actorId} />
+      </div>
+
       <footer className='flex flex-wrap items-center justify-center gap-6 text-sm text-neutral-300'>
         <label className='flex items-center gap-2'>
           <input
@@ -130,6 +138,27 @@ const TONES: Record<StatusTone, string> = {
   warning: 'border-amber-400 text-amber-300',
   critical: 'border-red-400 text-red-300',
 };
+
+/** The latest saved history, re-read whenever the snapshot changes. */
+function useHistory(
+  doc: OpenCalculator['document'],
+  snapshot: unknown,
+): ReadonlyArray<HistoryEntry<CalculatorState, CalculatorCommand>> {
+  const [entries, setEntries] = useState<
+    ReadonlyArray<HistoryEntry<CalculatorState, CalculatorCommand>>
+  >([]);
+
+  useEffect(() => {
+    let current = true;
+    void doc.readHistory(12).then((next) => current && setEntries(next));
+
+    return () => {
+      current = false;
+    };
+  }, [doc, snapshot]);
+
+  return entries;
+}
 
 /** Sync when the browser comes back online or the tab becomes visible. */
 function useSyncOnBrowserEvents(sync: () => void): void {

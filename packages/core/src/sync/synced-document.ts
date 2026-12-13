@@ -1,4 +1,4 @@
-import type { PendingMerge } from '../repo/repo';
+import type { HistoryEntry, PendingMerge } from '../repo/repo';
 
 /**
  * One auto-synced document for consumers who never see branches. Edits
@@ -17,6 +17,9 @@ export interface SyncedDocument<S, C> {
   undo(): void;
 
   redo(): void;
+
+  /** The saved history of the synced branch, newest first. */
+  readHistory(limit?: number): Promise<ReadonlyArray<HistoryEntry<S, C>>>;
 
   syncNow(): Promise<void>;
 
