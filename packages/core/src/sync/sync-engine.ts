@@ -1,4 +1,5 @@
 import type { Hash } from '../commit/commit';
+import { SerialQueue } from '../concurrency/serial-queue';
 import type { MergeResult, MergeStrategy } from '../merge/merge-strategy';
 import {
   branchRef,
@@ -58,7 +59,7 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
   private _snapshot: DocumentSnapshot<S, C>;
 
-  private _localQueue: Promise<unknown> = Promise.resolve();
+  private readonly _localQueue = new SerialQueue();
 
   /** A merge the strategy deferred, waiting for a person. */
   private _pending: PendingMerge<S, C> | null = null;
@@ -212,7 +213,7 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
   }
 
   public async waitUntilSaved(): Promise<void> {
-    await this._localQueue;
+    await this._localQueue.waitUntilIdle();
   }
 
   public async close(): Promise<void> {
@@ -326,10 +327,7 @@ export class SyncEngine<S, C> implements SyncedDocument<S, C> {
 
   /** Runs `operation` after every earlier local operation has finished. */
   private enqueueLocal<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this._localQueue.then(operation);
-    this._localQueue = result.catch(() => undefined);
-
-    return result;
+    return this._localQueue.run(operation);
   }
 }
 
