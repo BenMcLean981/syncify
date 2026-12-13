@@ -1,0 +1,16 @@
+{
+  "name": "@syncify/oxfmt-config",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./base": "./base.ts",
+    "./react": "./react.ts"
+  },
+  "devDependencies": {
+    "oxfmt": "catalog:"
+  },
+  "type": "module",
+  "files": [
+    "*.ts"
+  ]
+}

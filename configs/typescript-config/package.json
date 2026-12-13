@@ -1,9 +1,11 @@
 {
   "name": "@syncify/typescript-config",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
-  "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  }
+  "devDependencies": {
+    "typescript": "catalog:"
+  },
+  "files": [
+    "*.json"
+  ]
 }
