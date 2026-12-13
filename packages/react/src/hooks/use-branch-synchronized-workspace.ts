@@ -8,27 +8,27 @@ import {
   InMemoryWorkspace,
   WorkspaceManipulator,
   Command,
-} from "@syncify/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+} from '@syncify/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type LoadingWorkspaceState = {
-  status: "Loading";
+  status: 'Loading';
 };
 
 export type InitialWorkspaceState<TState> = {
-  status: "Initial";
+  status: 'Initial';
 
   workspace: Workspace<TState>;
 };
 
 export type DisconnectedSyncedWorkspaceState<TState> = {
-  status: "Disconnected-Synced";
+  status: 'Disconnected-Synced';
 
   workspace: Workspace<TState>;
 };
 
 export type DisconnectedConflictWorkspaceState<TState> = {
-  status: "Disconnected-Conflict";
+  status: 'Disconnected-Conflict';
 
   local: TState;
   remote: TState;
@@ -38,11 +38,11 @@ export type DisconnectedConflictWorkspaceState<TState> = {
 };
 
 export type NeverConnectedWorkspaceState = {
-  status: "Never-Connected";
+  status: 'Never-Connected';
 };
 
 export type SyncedWorkspaceState<TState> = {
-  status: "Synced";
+  status: 'Synced';
 
   workspace: Workspace<TState>;
 
@@ -54,7 +54,7 @@ export type SyncedWorkspaceState<TState> = {
 };
 
 export type ConflictWorkspaceState<TState> = {
-  status: "Conflict";
+  status: 'Conflict';
 
   local: TState;
   remote: TState;
@@ -77,11 +77,11 @@ function getInitialStatus<TState>(
 ): WorkspaceState<TState> {
   if (initial === undefined) {
     return {
-      status: "Loading",
+      status: 'Loading',
     };
   } else {
     return {
-      status: "Initial",
+      status: 'Initial',
       workspace: initial,
     };
   }
@@ -109,7 +109,7 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
 
   const apply = useCallback(
     (command: Command<TState>) => {
-      if (!("workspace" in state)) {
+      if (!('workspace' in state)) {
         throw new Error();
       }
 
@@ -123,7 +123,7 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
   );
 
   const undo = useCallback(() => {
-    if (!("workspace" in state)) {
+    if (!('workspace' in state)) {
       throw new Error();
     }
 
@@ -135,7 +135,7 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
   }, [branchName, state]);
 
   const redo = useCallback(() => {
-    if (!("workspace" in state)) {
+    if (!('workspace' in state)) {
       throw new Error();
     }
 
@@ -165,7 +165,7 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
           ).workspace;
 
           setState({
-            status: "Synced",
+            status: 'Synced',
             workspace: localResult,
             lastSynced: new Date(),
             apply,
@@ -181,7 +181,7 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
           ).workspace;
 
           setState({
-            status: "Synced",
+            status: 'Synced',
             workspace: remoteResult,
             lastSynced: new Date(),
             apply,
@@ -191,7 +191,7 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
         }
 
         setState({
-          status: "Conflict",
+          status: 'Conflict',
           local: result.workspace.getState(localBranch.head),
           remote: result.workspace.getState(remoteBranch.head),
           takeLocal,
@@ -199,7 +199,7 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
         });
       } else {
         setState({
-          status: "Synced",
+          status: 'Synced',
           workspace: result.workspace,
           lastSynced: new Date(),
           apply,
@@ -216,16 +216,16 @@ export function useBranchSynchronizedWorkspace<TState extends Memento>(
 
     setState((state) => {
       switch (state.status) {
-        case "Never-Connected":
-        case "Loading":
-          return { status: "Never-Connected" };
-        case "Initial":
-        case "Disconnected-Synced":
-        case "Synced":
-          return { ...state, status: "Disconnected-Synced" };
-        case "Conflict":
-        case "Disconnected-Conflict":
-          return { ...state, status: "Disconnected-Conflict" };
+        case 'Never-Connected':
+        case 'Loading':
+          return { status: 'Never-Connected' };
+        case 'Initial':
+        case 'Disconnected-Synced':
+        case 'Synced':
+          return { ...state, status: 'Disconnected-Synced' };
+        case 'Conflict':
+        case 'Disconnected-Conflict':
+          return { ...state, status: 'Disconnected-Conflict' };
       }
     });
   }, []);

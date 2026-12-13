@@ -17,14 +17,14 @@ export class InMemoryStorageService implements StorageService {
 
   public constructor(
     commits: Repository<StoredCommitSnapshot>,
-    localBranches: Repository<StoredLocalBranch>
+    localBranches: Repository<StoredLocalBranch>,
   ) {
     this._commits = commits;
     this._localBranches = localBranches;
   }
 
   public static makeFromWorkspace<TState extends Memento>(
-    workspace: Workspace<TState>
+    workspace: Workspace<TState>,
   ): InMemoryStorageService {
     const allCommits = [...workspace.getAllCommits()]
       .map((c) => c.getSnapshot())
